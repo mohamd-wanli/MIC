@@ -133,7 +133,7 @@ public function index(Request $request)
  public function gradesReport(Request $request)
 {
         $students = [];
-    $courseQuery = Course::with(['students' => function ($query) {
+    $courseQuery = Course::with(['subject', 'students' => function ($query) {
         $query->orderBy('students.fullname', 'asc');
     }]);
 
@@ -366,6 +366,7 @@ public function edit($id)
     $course->update([
         'department_id'   => $departmentId,
         'subject_id'      => $request->subjectcourse,
+        'subject_name'    => $subject->name,
         'price'           => $request->price,
         'start_date'      => $request->startdate,
         'end_date'        => $request->enddate,
@@ -604,6 +605,7 @@ public function showGroupReport(Request $request)
             ->join('extra_student', 'extra_student.student_id', '=', 'students.id')
             ->join('stucourse', 'stucourse.student_id', '=', 'students.id')
             ->join('courses', 'stucourse.course_id', '=', 'courses.id')
+            ->join('subjects', 'courses.subject_id', '=', 'subjects.id')
             ->join('teachers', 'teachers.id', '=', 'courses.teacher_id')
             ->select(
                 'students.id',
@@ -615,7 +617,7 @@ public function showGroupReport(Request $request)
                 'extra_student.date_of_birth',
                 'extra_student.nationality',
                 'certificatestudent.group_number',
-                'courses.subject_name',
+                'subjects.name as course_name',
                 'courses.start_date',
                 'courses.end_date',
                 'courses.coursenumber',

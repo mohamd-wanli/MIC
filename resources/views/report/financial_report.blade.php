@@ -2,7 +2,7 @@
 <html dir="rtl" lang="ar">
 <head>
     <meta charset="UTF-8">
-    <title>تقرير مالي – {{ $courseInfo->subject_name ?? 'دورة' }}</title>
+    <title>تقرير مالي – {{ $courseInfo->subject->name ?? $courseInfo->subject_name ?? 'دورة' }}</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <style>
         /* ===== Screen Styles ===== */
@@ -364,7 +364,7 @@
             <table class="course-details-table">
                 <tr>
                     <td><strong>رقم الدورة:</strong> {{ $courseInfo->coursenumber ?? '' }}</td>
-                    <td><strong>المادة:</strong> {{ $courseInfo->subject_name ?? '' }}</td>
+                    <td><strong>المادة:</strong> {{ $courseInfo->subject->name ?? $courseInfo->subject_name ?? '' }}</td>
                     <td><strong>المدرس:</strong> {{ $courseInfo->teacher_name ?? '' }}</td>
                     <td><strong>التوقيت:</strong> {{ $courseInfo->start_time ?? '' }}</td>
                     <td><strong>تاريخ البدء:</strong> {{ $courseInfo->start_date ?? '' }}</td>

@@ -39,7 +39,7 @@
                     <tr>
                         <td>{{ $index + 1 }}</td>
                         <td>{{ $request->student->fullname }}</td>
-                        <td>{{ $request->course->subject_name }}</td>
+                        <td>{{ $request->course?->subject?->name ?? $request->course?->subject_name ?? '—' }}</td>
                         <td>{{ $request->course->teacher_name }}</td>
                         <td>{{ $request->created_at->format('Y-m-d') }}</td>
                     </tr>

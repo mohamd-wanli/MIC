@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <title>كشف درجات – {{ $course->subject_name }}</title>
+    <title>كشف درجات – {{ $course->subject->name ?? $course->subject_name }}</title>
     <style>
         * { box-sizing: border-box; }
 
@@ -159,7 +159,7 @@
         <table class="course-info">
             <tr>
                 <td class="label">اسم الدورة :</td>
-                <td>{{ $course->subject_name }}</td>
+                <td>{{ $course->subject->name ?? $course->subject_name }}</td>
                 <td class="label">رقم الدورة :</td>
                 <td>{{ $course->coursenumber }}</td>
             </tr>

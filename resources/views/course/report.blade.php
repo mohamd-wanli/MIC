@@ -724,7 +724,7 @@
                                     </td>
                                     <td>
                                         <span style="background: linear-gradient(135deg, rgba(102,126,234,0.1), rgba(118,75,162,0.1)); padding: 3px 12px; border-radius: 50px; font-size: 0.75rem; font-weight: 600; color: #667eea;">
-                                            {{ $student->subject_name ?? '—' }}
+                                            {{ $student->course_name ?? '—' }}
                                         </span>
                                     </td>
                                     <td>{{ $student->start_date ?? '—' }}</td>

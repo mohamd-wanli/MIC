@@ -189,7 +189,7 @@
 
     <div class="center">
         @if($course)
-            <span style="color: #667eea;">📚</span> {{ $course->subject_name }}
+            <span style="color: #667eea;">📚</span> {{ $course->subject->name ?? $course->subject_name ?? '—' }}
         @endif
     </div>
 

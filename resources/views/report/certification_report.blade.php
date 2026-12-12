@@ -358,7 +358,7 @@
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="info-pill">
                     <i class="bi bi-journal-bookmark-fill text-primary"></i>
-                    الدورة: <strong>{{ $courseInfo->course_name ?? '—' }}</strong>
+                    الدورة: <strong>{{ $students->first()->course_name ?? '—' }}</strong>
                 </span>
 
                 @if(!empty($courseInfo->department_name))

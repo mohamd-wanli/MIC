@@ -21,7 +21,9 @@ class ReportController extends Controller
     public function printStudents(Request $request)
     {
             $students = [];
-    $courseQuery = Course::query();
+    $courseQuery = Course::with('subject')->with(['students' => function ($query) {
+        $query->orderBy('students.fullname', 'asc');
+    }]);
 
     if ($request->filled('course_number')) {
         $courseQuery->where('coursenumber', $request->input('course_number'));
@@ -38,7 +40,7 @@ class ReportController extends Controller
     if ($course !== null) {
         $students = Student::whereHas('courses', function ($query) use ($course) {
             $query->where('course_id', $course->id);
-        })->orderBy('students.fullname', 'asc')->get();
+        })->get();
     }
 
 
@@ -50,7 +52,7 @@ class ReportController extends Controller
 public function financialReport(Request $request)
 {
     // 1. Find the course using the correct search (course_number + course_name via subject)
-    $courseQuery = Course::query();
+    $courseQuery = Course::with('subject');
 
     if ($request->filled('course_number')) {
         $courseQuery->where('coursenumber', $request->input('course_number'));
@@ -198,7 +200,7 @@ public function financialReport(Request $request)
     $from = $request->input('from');
     $to = $request->input('to');
 
-    $query = Payment::with(['student', 'course']);
+    $query = Payment::with(['student', 'course.subject']);
 
     if ($from) {
         $query->whereDate('created_at', '>=', $from);
@@ -228,7 +230,7 @@ public function financialReport(Request $request)
         $reportData[] = (object) [
             'student_name' => $student->fullname ?? '—',
             'course_number' => $course->coursenumber ?? '—',
-            'course_name' => $course->subject_name ?? '—',
+            'course_name' => $course?->subject?->name ?? $course?->subject_name ?? '—',
             'course_price' => $course->price ?? 0,
             'total_paid' => $totalPaid,
             'remaining' => max(0, $remaining),
@@ -251,7 +253,7 @@ public function paymentsPdf(Request $request)
     $from = $request->input('from');
     $to = $request->input('to');
 
-    $query = Payment::with(['student', 'course']);
+    $query = Payment::with(['student', 'course.subject']);
 
     if ($from) {
         $query->whereDate('created_at', '>=', $from);
@@ -281,7 +283,7 @@ public function paymentsPdf(Request $request)
         $reportData[] = (object) [
             'student_name' => $student->fullname ?? '—',
             'course_number' => $course->coursenumber ?? '—',
-            'course_name' => $course->subject_name ?? '—',
+            'course_name' => $course?->subject?->name ?? $course?->subject_name ?? '—',
             'course_price' => $course->price ?? 0,
             'total_paid' => $totalPaid,
             'remaining' => max(0, $remaining),

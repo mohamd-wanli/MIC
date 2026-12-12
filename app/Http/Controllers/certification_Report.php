@@ -31,8 +31,8 @@ class certification_Report extends Controller
             ->join('stucourse', 'students.id', '=', 'stucourse.student_id')
             ->join('extra_student', 'extra_student.student_id', '=', 'students.id')
             ->join('courses', 'stucourse.course_id', '=', 'courses.id')
- ->join('subjects', 'courses.subject_id', '=', 'subjects.id')
-->leftJoin('departments', 'courses.department_id', '=', 'departments.id')
+            ->join('subjects', 'courses.subject_id', '=', 'subjects.id')
+            ->leftJoin('departments', 'courses.department_id', '=', 'departments.id')
 
             ->select(
                 'students.id as student_id',
@@ -126,6 +126,7 @@ class certification_Report extends Controller
         ->join('students', 'students.id', '=', 'stucourse.student_id')
         ->join('extra_student', 'extra_student.student_id', '=', 'students.id')
         ->join('courses', 'stucourse.course_id', '=', 'courses.id')
+        ->join('subjects', 'courses.subject_id', '=', 'subjects.id')
 
 
 
@@ -151,7 +152,7 @@ class certification_Report extends Controller
                        ) as teacherfull"),
             // ✅ أهم شي: ربط مباشر وصحيح
             'stucourse.course_id',
-            'courses.subject_name as course_name',
+            'subjects.name as course_name',
             'courses.start_date',
             'courses.end_date',
             'courses.teacher_name',
@@ -233,7 +234,7 @@ class certification_Report extends Controller
 }
 
 public function certificateRequests(){
-    $requests = CertificateRequest::with(['student', 'course'])->get();
+    $requests = CertificateRequest::with(['student', 'course.subject'])->get();
     return view('report.certificate_requests', compact('requests'));}
 
 }
