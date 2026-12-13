@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use App\Models\Student;
 use App\Models\Invoice;
 use App\Models\Studenticdl;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class StudentController extends Controller
@@ -19,24 +20,80 @@ class StudentController extends Controller
 public function index(Request $request)
 {
     $query = Student::query();
+    $search = trim((string) $request->input('search', ''));
 
-
-    if ($request->filled('search')) {
-        $search = $request->search;
-        $query->where(function ($q) use ($search) {
-            $q->where('firstname', 'like', "%{$search}%")
-
-              ->orWhere('lastname', 'like', "%{$search}%")
-
-            ->orWhereRaw("CONCAT(firstname, ' ', lastname) LIKE ?", ["%{$search}%"])
-
-              ->orWhere('national_number', 'like', "%{$search}%");
-        });
+    if ($search !== '') {
+        $this->applyStudentSearch($query, $search);
     }
 
-    $students = $query->orderBy('created_at', 'desc')->paginate(25);
+    $studentId = $query->orderBy('id', 'desc')->value('id');
 
-    return view('student.student', compact('students'));
+    if ($studentId) {
+        return $this->show((string) $studentId);
+    }
+
+    if ($search !== '') {
+        $latestId = Student::orderBy('id', 'desc')->value('id');
+        if ($latestId) {
+            return redirect()->route('student.show', $latestId)
+                ->with('error', 'لم يتم العثور على طالب مطابق لـ "' . $search . '"');
+        }
+
+        return $this->create()->with('error', 'لم يتم العثور على طالب مطابق لـ "' . $search . '"');
+    }
+
+    return $this->create();
+}
+
+private function applyStudentSearch(Builder $query, string $term): Builder
+{
+    return $query->where(function (Builder $searchQuery) use ($term) {
+        if (is_numeric($term)) {
+            $searchQuery->orWhere('id', (int) $term);
+        }
+
+        $searchQuery->orWhere('fullname', 'like', "%{$term}%")
+            ->orWhere('firstname', 'like', "%{$term}%")
+            ->orWhere('fathername', 'like', "%{$term}%")
+            ->orWhere('lastname', 'like', "%{$term}%")
+            ->orWhere('national_number', 'like', "%{$term}%");
+
+        $nameParts = preg_split('/\s+/', $term, 2);
+        if (count($nameParts) === 2) {
+            $searchQuery->orWhere(function (Builder $nameQuery) use ($nameParts) {
+                $nameQuery->where('firstname', 'like', "%{$nameParts[0]}%")
+                    ->where('lastname', 'like', "%{$nameParts[1]}%");
+            });
+        }
+    });
+}
+
+public function search(Request $request)
+{
+    $term = trim((string) ($request->input('q') ?? $request->input('search') ?? ''));
+
+    if ($term === '') {
+        return response()->json(['students' => []]);
+    }
+
+    $query = Student::with('Extrastudent');
+    $this->applyStudentSearch($query, $term);
+
+    $results = $query
+        ->orderBy('id', 'desc')
+        ->limit(15)
+        ->get()
+        ->map(function ($s) {
+            return [
+                'id'              => $s->id,
+                'fullname'        => $s->fullname,
+                'national_number' => $s->national_number,
+                'mobile'          => $s->Extrastudent?->mobile,
+                'url'             => route('student.show', $s->id),
+            ];
+        });
+
+    return response()->json(['students' => $results]);
 }
 
 
@@ -89,10 +146,10 @@ public function printProfile(int $id)
                 $q->where('courses.id', $courseId);
             }
         ])->findOrFail($studentId);
-            //  return $student;
+
         $course = $student->courses->firstOrFail();
           // Mark as printed (update the pivot)
-      $print= $student->courses()->updateExistingPivot($courseId, [
+      $student->courses()->updateExistingPivot($courseId, [
         'printed_at' => now()
       ]);
 
@@ -167,7 +224,6 @@ public function printProfile(int $id)
         'notes'                    => $request->notes,
         'birth_date'               => $request->birth_date,
     ]);
-    // return redirect()->route('student.index')->with('success', 'تم إضافة الطالب بنجاح');
     return redirect()
     ->route('student.show', $student->id)
     ->with('success', 'تم إضافة الطالب بنجاح. يمكنك الآن إضافة الدورات والمدفوعات من نفس الصفحة.');
@@ -188,13 +244,35 @@ public function printProfile(int $id)
 
     public function show(string $id)
     {
-        // $students = Student::where('id', $id)->first();
-        $courses = Course::all();
-        $students = Student::with(['courses', 'invoices'])->findOrFail($id);
-        $data = Extrastudent::where('student_id', $id)->get();
+        $students = Student::with([
+            'courses.subject',
+            'payments.course.subject',
+            'payments.surrenderedTo',
+            'invoices',
+            'Extrastudent',
+            'sessions',
+        ])->findOrFail($id);
+        $data = collect([
+            $students->Extrastudent ?? new Extrastudent(['student_id' => $students->id]),
+        ]);
         $exam = Studenticdl::where('student_id', $id)->get();
 
-        return view('student.profile', compact('students', 'exam', 'data'));
+        $prevStudentId  = Student::where('id', '<', $students->id)->max('id');
+        $nextStudentId  = Student::where('id', '>', $students->id)->min('id');
+        $firstStudentId = Student::min('id');
+        $lastStudentId  = Student::max('id');
+        $totalStudents  = Student::count();
+
+        return view('student.profile', compact(
+            'students',
+            'exam',
+            'data',
+            'prevStudentId',
+            'nextStudentId',
+            'firstStudentId',
+            'lastStudentId',
+            'totalStudents'
+        ));
     }
 
     public function show2(Request $request)
@@ -204,10 +282,8 @@ public function printProfile(int $id)
     }
 
 
-    public function edit(string $id) {}
 
 
-    public function update(Request $request, string $id) {}
 
 
     public function destroy($id)
@@ -234,8 +310,6 @@ public function printProfile(int $id)
         $datatoupdate2['engish_firstname'] = $request->engish_firstname;
         $datatoupdate2['engish_fathername'] = $request->engish_fathername;
         $datatoupdate2['english_lastname'] = $request->english_lastname;
-        $datatoupdate2['grandfathername'] = $request->grandfathername;
-        $datatoupdate2['english_grandfathername'] = $request->english_grandfathername;
         $datatoupdate2['gender'] = $request->gender;
         $datatoupdate2['date_of_birth'] = $request->date_of_birth;
         $datatoupdate2['email'] = $request->email;
@@ -251,20 +325,16 @@ public function printProfile(int $id)
 
 
         Student::where('id', $id)->update($datatoupdate);
-        Extrastudent::where('student_id', $id)->update($datatoupdate2);
-        return back();
+        Extrastudent::updateOrCreate(['student_id' => $id], $datatoupdate2);
+        return back()->with('success', 'تم حفظ بيانات الطالب بنجاح.');
     }
 
-    // public function apiaddtocourse(Request $request)
-    // {
-    //     $courses = Course::all();
-    //     return $courses;
-    // }
+
    public function addtocourse(Request $request)
 {
     $course_id = $request->course_id;
     $student_id = $request->id;
-    $sale = $request->input('sale') ?? 0;
+    $request->input('sale') ?? 0;
 
     $course = Course::find($course_id);
 
@@ -313,7 +383,7 @@ public function printProfile(int $id)
         $student_id = $request->id;
         $stcourse = Student::with('courses')->find($student_id);
         return $stcourse;
-        // print_r($student_id);exit;
+
     }
 
       public function deleteStudentFromCourse(Request $request, $studentId, $courseId)
@@ -373,7 +443,7 @@ public function printProfile(int $id)
 public function getCoursesByNumber($courseNumber)
 {
     // جلب المواد المرتبطة بالدورة
-    $courses = Course::where('coursenumber', $courseNumber)->get();
+    $courses = Course::with('subject')->where('coursenumber', $courseNumber)->get();
 
     // التأكد من وجود المواد
     if ($courses->isEmpty()) {
@@ -434,7 +504,6 @@ public function updateYearAndSerial(Request $request,int $studentId, int $course
 
         if ($course) {
             $course->pivot->year_number = $request->year_number;
-            // $course->pivot->serial_number = $request->serial_number;
             $course->pivot->save();
 
             return redirect()->back()->with('success', 'تم حفظ رقم العام ورقم التسلسل بنجاح!');
