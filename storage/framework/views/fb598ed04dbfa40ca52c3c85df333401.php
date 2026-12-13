@@ -691,13 +691,45 @@
                         </div>
                         <div class="acc-field">
                             <label>الجنسية</label>
-                            <input type="text" name="nationality" class="form-control" value="<?php echo e(old('nationality', $y->nationality)); ?>">
+                            <?php
+                                $nationalities = [
+                                    'سوري',
+                                    'فلسطيني',
+                                    'أردني',
+                                    'لبناني',
+                                    'عراقي',
+                                    'مصري',
+                                    'سعودي',
+                                    'يمني',
+                                    'كويتي',
+                                    'قطري',
+                                    'إماراتي',
+                                    'عماني',
+                                    'بحريني',
+                                    'سوداني',
+                                    'تركي',
+                                ];
+                                $selectedNationality = old('nationality', $y->nationality);
+                            ?>
+                            <select name="nationality" class="form-select">
+                                <option value="">اختر الجنسية</option>
+                                <?php if($selectedNationality && !in_array($selectedNationality, $nationalities, true)): ?>
+                                    <option value="<?php echo e($selectedNationality); ?>" selected><?php echo e($selectedNationality); ?></option>
+                                <?php endif; ?>
+                                <?php $__currentLoopData = $nationalities; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $nationality): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                    <option value="<?php echo e($nationality); ?>" <?php echo e($selectedNationality === $nationality ? 'selected' : ''); ?>>
+                                        <?php echo e($nationality); ?>
+
+                                    </option>
+                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                            </select>
                         </div>
                         <div class="acc-field">
                             <label>الجنس</label>
                             <select name="gender" class="form-select">
-                                <option value="ذكر" <?php echo e(old('gender', $y->gender) == 'ذكر' ? 'selected' : ''); ?>>ذكر</option>
-                                <option value="أنثى" <?php echo e(old('gender', $y->gender) == 'أنثى' ? 'selected' : ''); ?>>أنثى</option>
+                                <option value="">اختر الجنس</option>
+                                <option value="أنثى" <?php echo e(old('gender', $y->gender) === 'أنثى' ? 'selected' : ''); ?>>أنثى</option>
+                                <option value="ذكر" <?php echo e(old('gender', $y->gender) === 'ذكر' ? 'selected' : ''); ?>>ذكر</option>
                             </select>
                         </div>
                         <div class="acc-field">

@@ -693,13 +693,44 @@
                         </div>
                         <div class="acc-field">
                             <label>الجنسية</label>
-                            <input type="text" name="nationality" class="form-control" value="{{ old('nationality', $y->nationality) }}">
+                            @php
+                                $nationalities = [
+                                    'سوري',
+                                    'فلسطيني',
+                                    'أردني',
+                                    'لبناني',
+                                    'عراقي',
+                                    'مصري',
+                                    'سعودي',
+                                    'يمني',
+                                    'كويتي',
+                                    'قطري',
+                                    'إماراتي',
+                                    'عماني',
+                                    'بحريني',
+                                    'سوداني',
+                                    'تركي',
+                                ];
+                                $selectedNationality = old('nationality', $y->nationality);
+                            @endphp
+                            <select name="nationality" class="form-select">
+                                <option value="">اختر الجنسية</option>
+                                @if($selectedNationality && !in_array($selectedNationality, $nationalities, true))
+                                    <option value="{{ $selectedNationality }}" selected>{{ $selectedNationality }}</option>
+                                @endif
+                                @foreach($nationalities as $nationality)
+                                    <option value="{{ $nationality }}" {{ $selectedNationality === $nationality ? 'selected' : '' }}>
+                                        {{ $nationality }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                         <div class="acc-field">
                             <label>الجنس</label>
                             <select name="gender" class="form-select">
-                                <option value="ذكر" {{ old('gender', $y->gender) == 'ذكر' ? 'selected' : '' }}>ذكر</option>
-                                <option value="أنثى" {{ old('gender', $y->gender) == 'أنثى' ? 'selected' : '' }}>أنثى</option>
+                                <option value="">اختر الجنس</option>
+                                <option value="أنثى" {{ old('gender', $y->gender) === 'أنثى' ? 'selected' : '' }}>أنثى</option>
+                                <option value="ذكر" {{ old('gender', $y->gender) === 'ذكر' ? 'selected' : '' }}>ذكر</option>
                             </select>
                         </div>
                         <div class="acc-field">
