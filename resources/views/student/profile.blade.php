@@ -1658,7 +1658,7 @@ if (addToCourseBtn) {
         let studentId = "{{ $students->id }}";
 
         if (selectedCourseId) {
-            fetch(`/addtocourse/${studentId}`, {
+            fetch(`/mic/public/addtocourse/${studentId}`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -1996,7 +1996,7 @@ function deletePayment(paymentId, studentId) {
         if (result.isConfirmed) {
             let token = document.querySelector('meta[name="csrf-token"]').content;
 
-            fetch(`/payment/delete/${paymentId}`, {
+            fetch(`/mic/public/payment/delete/${paymentId}`, {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': token,
