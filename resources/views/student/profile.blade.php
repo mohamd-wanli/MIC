@@ -1624,7 +1624,7 @@ if (courseNumberInput) {
     courseNumberInput.addEventListener("input", function () {
         let courseNumber = this.value;
         if (courseNumber) {
-            fetch(`/get-courses/${courseNumber}`)
+            fetch(`/mic/public/get-courses/${courseNumber}`)
                 .then(response => response.json())
                 .then(data => {
                     let select = document.getElementById("subject_selector");
