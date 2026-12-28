@@ -1278,9 +1278,16 @@
             </div>
             <div class="modal-footer" style="padding: 12px 20px;">
                 <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">إلغاء</button>
-                <form id="deleteForm" method="POST" action="">
+                <form id="deleteForm" method="POST" action="{{ route('student.destroy', $students->id) }}">
                     @csrf
                     @method('DELETE')
+                    @role('Admin')
+                        <label class="d-block mb-2 text-danger">
+                            <input type="checkbox" name="remove_test_history" value="1">
+                            هذا طالب تجريبي. أوافق على حذف سجله السنوي المحلي لجميع السنوات مع ملفه.
+                        </label>
+                        <p class="small text-muted">لن يُعاد استخدام الرقم ولن تُحذف النسخ المستوردة في المبنى الآخر.</p>
+                    @endrole
                     <button type="submit" class="btn btn-danger btn-sm px-3">
                         <i class="fas fa-trash-alt"></i> حذف
                     </button>
@@ -1547,19 +1554,6 @@ if (paymentValueInput) {
                     amountInWords.style.display = 'none';
                 });
         }, 400);
-    });
-}
-
-// ==========================================
-// DELETE MODAL
-// ==========================================
-var deleteModal = document.getElementById('deleteModal');
-if (deleteModal) {
-    deleteModal.addEventListener('show.bs.modal', function (event) {
-        var button = event.relatedTarget;
-        var studentId = button.getAttribute('data-id');
-        var form = deleteModal.querySelector('#deleteForm');
-        form.action = "{{ url('/student') }}/" + studentId;
     });
 }
 

@@ -299,14 +299,50 @@ public function printProfile(int $id)
 
 
 
-    public function destroy($id)
+    public function destroy(Request $request, int $student)
     {
         try {
-            Student::findOrFail($id)->delete();
-            return redirect('/student')->with('delete', ' تم حذف الطالب بنجاح');
-        } catch (\Exception $e) {
-            return redirect('/student')->with('error', 'لا يمكن حذف الطالب بسبب وجود دورة مرتبطة به');
+            $error = DB::transaction(function () use ($request, $student) {
+                $record = Student::lockForUpdate()->findOrFail($student);
+                // Check all departments, including records that would cascade on deletion.
+                $links = [
+                    'stucourse' => 'دورة',
+                    'invoices' => 'فاتورة',
+                    'payments' => 'دفعة مالية',
+                    'certificate_requests' => 'طلب شهادة',
+                    'certificatestudent' => 'مجموعة شهادات',
+                    'sessions_number' => 'جلسة امتحانية',
+                    'session_student' => 'مشاركة في امتحان',
+                    'students_marks' => 'علامة امتحان',
+                    'student_icdl' => 'بيانات ICDL',
+                ];
+                foreach ($links as $table => $label) {
+                    $column = $table === 'invoices' ? 'Student_id' : 'student_id';
+                    if (DB::table($table)->where($column, $student)->exists()) {
+                        return "لا يمكن حذف الطالب لوجود سجل مرتبط به: $label.";
+                    }
+                }
+
+                $numbers = DB::table('student_year_numbers')->where('student_id', $student);
+                if ($numbers->exists()) {
+                    if (!$request->user()->hasRole('Admin') || !$request->boolean('remove_test_history')) {
+                        return 'للطالب سجل سنوي. يمكن للمدير فقط تأكيد حذف السجل السنوي لطالب تجريبي.';
+                    }
+                    // Never rewind the shared counter or reuse an issued number.
+                    $numbers->delete();
+                }
+                if (!$record->delete()) {
+                    throw new \RuntimeException('Student deletion canceled.');
+                }
+                return null;
+            }, 3);
+        } catch (\Illuminate\Database\QueryException $e) {
+            report($e);
+            return back()->with('error', 'تعذر حذف الطالب في قاعدة البيانات. راجع سجل الأخطاء لمعرفة السبب.');
         }
+
+        return $error ? back()->with('error', $error)
+            : redirect()->route('student.index')->with('success', 'تم حذف الطالب بنجاح.');
     }
 
     public function update_status(Request $request, string $id)
