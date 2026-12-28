@@ -36,7 +36,9 @@ class Course extends Model
     public function students()
     {
         return $this->belongsToMany(Student::class, 'stucourse')->withPivot('general_number', 'page_number',
-        'certificate_number', 'note' ,'coursegrade','coursegrade','Student_id');
+        'certificate_number', 'note' ,'coursegrade','student_id', 'enrollment_year',  'serial_number',
+        'year_number', 'printed_at', 'sale')
+            ->withTimestamps();
     }
      public function test(){
         return $this->belongsToMany(Student::class);

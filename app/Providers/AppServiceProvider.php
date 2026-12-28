@@ -23,6 +23,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\Gate::define('annual-registry', static fn ($user) =>
+            in_array(config('registry.branch'), ['A', 'B'], true)
+            && $user->hasAnyRole(['Admin', 'شهادات'])
+        );
+
          // For Tailwind CSS (Laravel's default, no changes needed)
     Paginator::useTailwind();
 

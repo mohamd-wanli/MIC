@@ -55,7 +55,7 @@ class Student extends Model
     public function courses()
     {
         return $this->belongsToMany(Course::class, 'stucourse')->withPivot('sale','page_number', 'serial_number','year_number'
-        ,'coursegrade','Student_id', 'printed_at','coursegrade')
+        ,'coursegrade','student_id', 'printed_at','coursegrade' ,'enrollment_year')
             ->withTimestamps();
     }
     public function invoices()

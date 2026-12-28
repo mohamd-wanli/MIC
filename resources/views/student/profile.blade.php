@@ -851,8 +851,7 @@
                             <th>إلى</th>
                             <th>السعر</th>
                             <th>الصفحة</th>
-                            <th>رقم العام</th>
-                            <th>التسلسل</th>
+<th>السنة / رقم العام</th>                            <th>التسلسل</th>
                             <th>المتبقي</th>
                             <th>الطباعة</th>
                             <th>التقدير</th>
@@ -877,15 +876,12 @@
                                 <td><strong>{{ number_format($course->price) }}</strong></td>
                                 <td>{{ $course->pivot->page_number ?? '—' }}</td>
                                 <td>
-                                    <form action="{{ route('update.course.year.serial', [$students->id, $course->id]) }}" method="POST" style="display: inline-flex; gap: 3px; align-items: center;">
-                                        @csrf
-                                        @method('PUT')
-                                        <input type="text" name="year_number" class="form-control mini-input"
-                                               placeholder="العام"
-                                               value="{{ $course->pivot->year_number ?? '' }}">
-                                        <button type="submit" class="table-action-btn btn-primary-sm">حفظ</button>
-                                    </form>
-                                </td>
+    <strong style="color: #4f46e5;">
+        {{ $course->pivot->enrollment_year ?? '—' }}
+        /
+        {{ $course->pivot->year_number ?? '—' }}
+    </strong>
+</td>
                                 <td><strong style="color: #4f46e5;">{{ $course->pivot->serial_number ?? '—' }}</strong></td>
                                 <td>
                                     @if($totalPaid == 0 && $totalDiscount == 0)

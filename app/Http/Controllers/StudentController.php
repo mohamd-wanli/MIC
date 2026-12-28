@@ -12,7 +12,7 @@ use App\Models\Invoice;
 use App\Models\Studenticdl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-
+use App\Services\StudentYearNumberService;
 class StudentController extends Controller
 {
 
@@ -244,14 +244,27 @@ public function printProfile(int $id)
 
     public function show(string $id)
     {
-        $students = Student::with([
-            'courses.subject',
-            'payments.course.subject',
-            'payments.surrenderedTo',
-            'invoices',
-            'Extrastudent',
-            'sessions',
-        ])->findOrFail($id);
+      $students = Student::with([
+    'courses.subject',
+
+    'courses' => function ($query) {
+        $query->withPivot(
+            'coursegrade',
+            'page_number',
+            'serial_number',
+            'year_number',
+            'enrollment_year',
+            'printed_at'
+        );
+    },
+
+    'payments.course.subject',
+    'payments.surrenderedTo',
+    'invoices',
+    'Extrastudent',
+    'sessions',
+
+])->findOrFail($id);
         $data = collect([
             $students->Extrastudent ?? new Extrastudent(['student_id' => $students->id]),
         ]);
@@ -330,51 +343,150 @@ public function printProfile(int $id)
     }
 
 
-   public function addtocourse(Request $request)
-{
-    $course_id = $request->course_id;
-    $student_id = $request->id;
-    $request->input('sale') ?? 0;
 
-    $course = Course::find($course_id);
+public function addtocourse(
+    Request $request,
+    StudentYearNumberService $yearNumbers
+) {
+    $courseId = (int) $request->input('course_id');
+    $studentId = (int) $request->input('id');
+
+    $course = Course::find($courseId);
 
     if (!$course) {
-        return response()->json(['error' => 'الدورة غير موجودة.'], 404);
+        return response()->json([
+            'error' => 'الدورة غير موجودة.'
+        ], 404);
     }
 
-    $student = Student::findOrFail($student_id);
+    $student = Student::find($studentId);
 
-    // التحقق فقط من نفس الدورة
-    if ($student->courses()->where('course_id', $course_id)->exists()) {
-        return response()->json(['error' => 'الطالب مسجل بالفعل في هذه الدورة.'], 400);
+    if (!$student) {
+        return response()->json([
+            'error' => 'الطالب غير موجود.'
+        ], 404);
     }
 
+    /*
+     * Perform the enrollment and yearly-number
+     * allocation in the same transaction.
+     */
+    $assignment = DB::transaction(function () use (
+        $student,
+        $courseId,
+        $request,
+        $yearNumbers
+    ) {
 
-      $hasPageNumber=DB::table('stucourse')->where('course_id',$course_id)
-      ->whereNotNull('page_number')
-->where('page_number' , '!=' , 0)
-      ->exists();
+        /*
+         * Lock the course row.
+         * This also helps protect course serial numbering
+         * when multiple people register students together.
+         */
+        Course::whereKey($courseId)
+            ->lockForUpdate()
+            ->firstOrFail();
 
-      if($hasPageNumber){
-        return response()->json(['error' => 'لا يمكن تسجيل الطالب في هذه الدورة لأنها تحتوي على رقم صفحة.'], 400);}
+        /*
+         * Check whether the student is already
+         * registered in this course.
+         */
+        $alreadyRegistered = DB::table('stucourse')
+            ->where('student_id', $student->id)
+            ->where('course_id', $courseId)
+            ->exists();
 
+        if ($alreadyRegistered) {
+            return [
+                'error' => 'الطالب مسجل بالفعل في هذه الدورة.'
+            ];
+        }
 
-       $serial=DB::table('stucourse')->where('course_id',$course_id)->max('serial_number') ?? 0;
-       $newSerial=$serial + 1;
-    $student->courses()->attach($course_id, [
-        'serial_number' => $newSerial,
+        /*
+         * Preserve your existing page-number restriction.
+         */
+        $hasPageNumber = DB::table('stucourse')
+            ->where('course_id', $courseId)
+            ->whereNotNull('page_number')
+            ->where('page_number', '!=', 0)
+            ->exists();
 
-        'sale' => $request->input('sale', 0),
-    ]);
-     $course->load('students');
+        if ($hasPageNumber) {
+            return [
+                'error' => 'لا يمكن تسجيل الطالب في هذه الدورة لأنها تحتوي على رقم صفحة.'
+            ];
+        }
+
+        /*
+         * Get the next serial number for this course.
+         */
+        $lastSerial = DB::table('stucourse')
+            ->where('course_id', $courseId)
+            ->max('serial_number') ?? 0;
+
+        $nextSerial = (int) $lastSerial + 1;
+
+        /*
+         * Determine the current year using
+         * the Laravel application timezone.
+         */
+        $enrollmentYear = (int) now()->year;
+
+        /*
+         * Get the student's yearly number.
+         *
+         * Existing number: reuse it.
+         * New year: generate a new number.
+         */
+        $yearNumber = $yearNumbers->getOrCreate(
+            $student->id,
+            $enrollmentYear
+        );
+
+        /*
+         * Attach the student to the course.
+         */
+        $student->courses()->attach($courseId, [
+
+            'serial_number'   => $nextSerial,
+
+            'year_number'     => $yearNumber,
+
+            'enrollment_year' => $enrollmentYear,
+
+            'sale'            => $request->input('sale', 0),
+
+        ]);
+
+        return [
+            'serial_number'   => $nextSerial,
+            'year_number'     => $yearNumber,
+            'enrollment_year' => $enrollmentYear,
+        ];
+    });
+
+    /*
+     * Handle errors returned from the transaction.
+     */
+    if (isset($assignment['error'])) {
+        return response()->json([
+            'error' => $assignment['error']
+        ], 400);
+    }
+
+    $course->load('students');
 
     return response()->json([
         'success' => 'تم تسجيل الطالب في الدورة بنجاح.',
         'course' => $course,
-         'serial_number' => $newSerial,
-    ]);
 
-      }
+        'serial_number' => $assignment['serial_number'],
+
+        'year_number' => $assignment['year_number'],
+
+        'enrollment_year' => $assignment['enrollment_year'],
+    ]);
+}
 
 
 
@@ -473,11 +585,20 @@ public function transferStudent(Request $request, $studentId)
             return response()->json(['error' => 'الدورة التي أدخلتها غير موجودة. الطالب يبقى في الدورة الحالية.'], 404);
         }
 
-        // إلغاء تسجيل الطالب من الدورة الحالية
-        $student->courses()->detach($currentCourse->id);
+        DB::transaction(function () use ($student, $currentCourse, $newCourse) {
+            $original = DB::table('stucourse')->where('student_id', $student->id)
+                ->where('course_id', $currentCourse->id)->lockForUpdate()->firstOrFail();
+            $year = (int) ($original->enrollment_year
+                ?? \Illuminate\Support\Carbon::parse($original->created_at)->year);
+            $yearNumber = app(StudentYearNumberService::class)->getOrCreate($student->id, $year);
 
-        // إضافة الطالب إلى الدورة الجديدة
-        $student->courses()->attach($newCourse->id, ['sale' => 0]); // مثال إذا كان هناك حقل إضافي
+            $student->courses()->detach($currentCourse->id);
+            $student->courses()->attach($newCourse->id, [
+                'sale' => 0,
+                'year_number' => $yearNumber,
+                'enrollment_year' => $year,
+            ]);
+        });
 
         // نقل الفاتورة المرتبطة بالطالب إلى الدورة الجديدة إذا كانت موجودة
         $invoice = $student->invoices()->where('course_id', $currentCourse->id)->first();
@@ -495,27 +616,6 @@ public function transferStudent(Request $request, $studentId)
         return response()->json(['error' => $e->getMessage()], 500);
     }
 }
-
-public function updateYearAndSerial(Request $request,int $studentId, int $courseId)
-{
-    try {
-        $student = Student::findOrFail($studentId);
-        $course = $student->courses()->where('course_id', $courseId)->first();
-
-        if ($course) {
-            $course->pivot->year_number = $request->year_number;
-            $course->pivot->save();
-
-            return redirect()->back()->with('success', 'تم حفظ رقم العام ورقم التسلسل بنجاح!');
-        }
-
-        return redirect()->back()->with('error', 'لم يتم العثور على الدورة!');
-    } catch (\Exception $e) {
-        return redirect()->back()->with('error', 'حدث خطأ أثناء حفظ البيانات!');
-    }
-}
-
-
 
 
 }

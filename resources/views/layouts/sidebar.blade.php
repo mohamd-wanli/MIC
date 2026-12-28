@@ -26,6 +26,14 @@
     @endphp
 
     <ul class="sidebar-nav" id="sidebar-nav">
+        @can('annual-registry')
+            <li class="nav-item">
+                <a class="{{ $state(['registry.*'])['link'] }}" href="{{ route('registry.index') }}">
+                    <i class="bi bi-journal-check"></i>
+                    <span>السجل السنوي للطلاب</span>
+                </a>
+            </li>
+        @endcan
 
         {{-- ==========================================================
              STUDENT MANAGEMENT

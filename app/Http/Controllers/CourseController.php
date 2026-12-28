@@ -194,7 +194,7 @@ public function getTeachers($subjectId){
 public function show(Request $request)
 {
     $course = Course::with(['students' => function ($query) {
-        $query->withPivot('coursegrade', 'page_number', 'serial_number', 'year_number', 'printed_at');
+        $query->withPivot('coursegrade', 'page_number', 'serial_number', 'year_number', 'printed_at','enrollment_year');
     }])->find($request->id);
 
     // If you want to handle 404 if not found:

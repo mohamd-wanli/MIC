@@ -30,6 +30,16 @@ use App\Models\Department;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PaymentHandoverController;
+use App\Http\Controllers\AnnualRegistryController;
+
+Route::middleware(['auth', 'can:annual-registry'])->prefix('annual-registry')
+    ->name('registry.')->controller(AnnualRegistryController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/excel', 'excel')->name('excel');
+        Route::get('/download', 'download')->name('download');
+        Route::post('/preview', 'preview')->name('preview');
+        Route::post('/confirm', 'confirm')->name('confirm');
+    });
 
 Route::get('/', function () {
     return view('auth.login');
@@ -221,9 +231,6 @@ Route::get('/adv_search', [SearchController::class, 'adv_search'])->name("adv_se
 Route::get('students_report', [student_Report::class, 'index']);
 Route::post('search_students', [student_Report::class, 'Search_students'])->name('searchstudents');
 Route::get('Students_By_Course', [student_Report::class, 'searchStudentsByCourse'])->name('search.students');
-Route::put('/update-course-year-serial/{studentId}/{courseId}', [StudentController::class, 'updateYearAndSerial'])->name('update.course.year.serial');
-
-
 //CertificateReport Routes
 Route::get('certifications_Report', [certification_Report::class, 'index']);
 Route::post('search_certification', [certification_Report::class, 'Search_certification'])->name('searchcertifications');
