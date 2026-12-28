@@ -216,7 +216,7 @@ Both servers pull the same branch. Building A owns the official annual sequence.
 | `MIC_EXCHANGE_KEY` | generated Base64 key | same Base64 key |
 | `APP_TIMEZONE` | `Asia/Damascus` | `Asia/Damascus` |
 
-4. Run these commands on each server, substituting the actual year. Repeat reconciliation for each historical year needed.
+4. Run these commands on each server, substituting the actual year. The final command only previews historical records.
 
 ```sh
 php artisan config:clear
@@ -226,7 +226,7 @@ php artisan migrate --force
 php artisan mic:reconcile 2026
 ```
 
-5. Review the preview before running `php artisan mic:reconcile 2026 --apply` on each server. The command uses the recorded enrollment year or falls back to the enrollment creation date. It preserves existing positive numbers, allocates missing ones after the maximum and stops on conflicting numbers. Review undated legacy rows manually if both fields are missing. Reconcile before resuming registration to avoid allocating a number already used in old records. Refresh the configuration cache if used.
+5. **For a fresh start, skip `--apply`.** Old enrollments with null, blank or zero yearly numbers remain outside the register and do not block file exchange. A warning means older enrollments already have numbers without a recorded enrollment year. Review these before proceeding. Only to include historical enrollments, review the preview and run `php artisan mic:reconcile 2026 --apply`. This preserves existing positive numbers, assigns numbers to previously unnumbered students and stops on conflicts. It falls back to the enrollment creation date when the year is missing. Refresh the configuration cache if used.
 6. Subsequent code pulls preserve settings in the untracked local `.env`. Apply pending migrations and refresh any cached routes, views and configuration after deployment. No scheduled task or permanent connection is required.
 
 ### Certificate staff workflow

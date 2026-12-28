@@ -11,7 +11,7 @@
     @if(session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
     @foreach($errors->all() as $error) <div class="alert alert-danger">{{ $error }}</div> @endforeach
     @if($pending)
-        <div class="alert alert-warning">الإحصائيات غير مكتملة. اطلب من مسؤول النظام تسوية تسجيلات {{ $year }} القديمة قبل تبادل الملفات.</div>
+        <div class="alert alert-warning">توجد تسجيلات قديمة لها أرقام سنوية بلا سنة تسجيل محددة. اطلب من مسؤول النظام مراجعة هذه الأرقام لسنة {{ $year }} قبل تبادل الملفات.</div>
     @endif
     <div class="row">
         @foreach(($branch === 'A'

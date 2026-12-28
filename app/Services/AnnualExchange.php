@@ -31,14 +31,17 @@ class AnnualExchange
 
     public function pendingHistory(int $year): bool
     {
+        // A fresh start leaves old, unnumbered enrollments outside the register.
         return DB::table('stucourse')->whereNull('deleted_at')->whereNull('enrollment_year')
-            ->whereYear('created_at', $year)->exists();
+            ->whereYear('created_at', $year)
+            ->whereRaw("TRIM(year_number) NOT IN ('', '0')")
+            ->exists();
     }
 
     public function checkHistory(int $year): void
     {
         if ($this->pendingHistory($year)) {
-            throw ValidationException::withMessages(['file' => "يجب تسوية التسجيلات القديمة لسنة $year أولاً."]);
+            throw ValidationException::withMessages(['file' => "توجد أرقام سنوية قديمة لسنة $year تحتاج إلى مراجعة قبل تبادل الملفات."]);
         }
     }
 
