@@ -238,6 +238,9 @@
         </div>
     @endif
 
+    @if ($errors->any())
+        <div class="alert alert-danger">{{ $errors->first() }}</div>
+    @endif
     @if (session('error'))
         <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 rounded-3 shadow-sm border-0" role="alert">
             <i class="bi bi-exclamation-triangle-fill fs-5"></i>
@@ -342,6 +345,7 @@
             <div class="modern-card">
                 <form action="{{ route('saveCertificateData') }}" method="POST">
                     @csrf
+                    <input type="hidden" name="page_number" value="{{ $pageNumber }}">
 
                     <div class="modern-card-header">
                         <div class="d-flex align-items-center gap-2">
@@ -364,7 +368,7 @@
                         <table class="table cert-table table-hover table-bordered align-middle">
                             <thead>
                                 <tr>
-                                    <th style="width: 50px;">#</th>
+                                    <th>الرقم السنوي</th>
                                     <th>اسم الطالب</th>
                                     <th>اسم الأب</th>
                                     <th>اسم الأم</th>
@@ -382,7 +386,7 @@
                             <tbody>
                                 @foreach ($students as $student)
                                     <tr>
-                                        <td class="text-muted fw-bold">{{ $student->general_number }}</td>
+                                        <td class="text-muted fw-bold">{{ $student->year_number ?? '—' }}</td>
                                         <td class="fw-semibold text-dark text-start px-3">{{ $student->fullname }}</td>
                                         <td>{{ $student->fathername }}</td>
                                         <td>{{ $student->mothername }}</td>
@@ -399,26 +403,26 @@
                                         {{-- Input Fields for Bulk Update --}}
                                         <td class="bg-light-subtle">
                                             <input type="text"
-                                                   name="certificate_number[{{ $student->id }}]"
+                                                   name="certificate_number[{{ $student->enrollment_id }}]"
                                                    class="table-input"
                                                    placeholder="الشهادة"
-                                                   value="{{ old('certificate_number.' . $student->id, $student->certificate_number ?? '') }}">
+                                                   value="{{ old('certificate_number.' . $student->enrollment_id, $student->certificate_number ?? '') }}">
                                         </td>
 
                                         <td class="bg-light-subtle">
                                             <input type="text"
-                                                   name="group_number[{{ $student->id }}]"
+                                                   name="group_number[{{ $student->enrollment_id }}]"
                                                    class="table-input"
                                                    placeholder="المجموعة"
-                                                   value="{{ old('group_number.' . $student->id, $student->group_number ?? '') }}">
+                                                   value="{{ old('group_number.' . $student->enrollment_id, $student->group_number ?? '') }}">
                                         </td>
 
                                         <td class="bg-light-subtle">
                                             <input type="text"
-                                                   name="input_date[{{ $student->id }}]"
+                                                   name="input_date[{{ $student->enrollment_id }}]"
                                                    class="table-input"
                                                    placeholder="التاريخ"
-                                                   value="{{ old('input_date.' . $student->id, $student->input_date ?? '') }}">
+                                                   value="{{ old('input_date.' . $student->enrollment_id, $student->input_date ?? '') }}">
                                         </td>
 
                                         {{-- Request Status Badge --}}

@@ -122,7 +122,7 @@ The **الشهادات الحرفية** screens use roster pages, requests and g
 4. Requests appear at `/certificate-requests`. Search by page or student name to enter a certificate number, input date and group. The save handler counts existing uses plus submitted entries and rejects a count above 26 for one certificate number. It stores group membership in `certificatestudent`.
 5. Review groups at `/report` or export through `/group-report/export`.
 
-**Students in multiple courses need special care.** The request handler looks up the first course matching the supplied course number. `CourseController::saveCertificateData` updates by student ID alone and writes the first matching course ID across that student's enrollments. Entering a certificate number also clears all requests for that student. Review this handler before using it for students with multiple enrollments.
+Certificate edits use the enrollment ID (`stucourse.id`). Saving a certificate clears requests for that student and course only. Run the certificate group migration on both servers before opening the updated forms. Older student-wide group assignments remain visible until a group is saved separately for that enrollment. The request creation handler still looks up the first course matching the supplied course number.
 
 ## Exam days and ICDL
 
@@ -250,7 +250,7 @@ For example, after A assigns 1–10, importing ten new B students assigns 11–2
 | Course serials | The migration defines `serial_number` as a string. The enrollment query uses SQL `MAX` directly, so text ordering can place 9 above 10 and cause a repeated serial. |
 | Transfers | `StudentController::transferStudent` detaches the old enrollment and attaches a new one using the original enrollment year and shared numbering service. It resets `sale`, omits the serial, and moves only the first matching legacy invoice. Payment rows stay on the original course. |
 | Enrollment removal | `deleteStudentFromCourse` checks legacy `invoices`. When a note is required, the update applies to all invoices for the course. Removing the enrollment does not reconcile `payments`. |
-| Certificate exports | Some reports still read `general_number`. Current enrollment assigns `serial_number` and `year_number`, and page assignment does not populate `general_number`. |
+| Certificate exports | قوائم displays `stucourse.year_number` on screen, in print and in Excel. The legacy `general_number` column is preserved. |
 | Access control | Authentication and permission middleware vary by route. Check [routes](routes/web.php), [sidebar visibility](resources/views/layouts/sidebar.blade.php), model scopes and controller queries together when changing access. |
 
 This guide describes the source in the working tree. The setup commands and workflows have not been exercised against a running installation.

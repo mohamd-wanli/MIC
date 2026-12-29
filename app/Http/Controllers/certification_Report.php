@@ -47,7 +47,7 @@ class certification_Report extends Controller
                 'extra_student.nationality',
                 'extra_student.mobile',
                 'stucourse.page_number',
-                'stucourse.general_number',
+                'stucourse.year_number',
                 'courses.days_of_course',
                  DB::raw("(
                      SELECT TRIM(CONCAT(t.name, ' ', t.lastname))
@@ -80,20 +80,23 @@ class certification_Report extends Controller
             ->when($endAt, function ($query, $endAt) {
                 return $query->where('courses.end_date', '<=', $endAt);
             })
-               ->when($teacherName, function ($query, $teacherName) {
-
-    $query->whereExists(function ($sub) use ($teacherName) {
-        $sub->select(DB::raw(1))
-            ->from('teachers as t')
-            ->whereColumn('t.id', 'courses.teacher_id')
-            ->where(function ($q) use ($teacherName) {
-                $q->where('t.name', 'like', "%{$teacherName}%")
-                  ->orWhere('t.lastname', 'like', "%{$teacherName}%");
+        ->when($teacherName, function ($query, $teacherName) {
+            $query->where(function ($teacher) use ($teacherName) {
+                $teacher->whereExists(function ($sub) use ($teacherName) {
+                    $sub->selectRaw('1')
+                        ->from('teachers as t')
+                        ->whereColumn('t.id', 'courses.teacher_id')
+                        ->where(function ($q) use ($teacherName) {
+                            $q->where('t.name', 'like', "%{$teacherName}%")
+                                ->orWhere('t.lastname', 'like', "%{$teacherName}%");
+                        });
+                })->orWhere('courses.teacher_name', 'like', "%{$teacherName}%");
             });
-    })->orWhere('courses.teacher_name', 'like', "%{$teacherName}%");
-
-})
-        ->take(25)
+        })
+        ->orderBy('stucourse.page_number')
+        ->orderBy('stucourse.course_id')
+        ->orderByRaw('CAST(stucourse.year_number AS UNSIGNED)')
+        ->orderBy('stucourse.id')
             ->get();
 
         $courseInfo = $students->first();
@@ -143,7 +146,7 @@ class certification_Report extends Controller
             'extra_student.mobile',
 
             'stucourse.page_number',
-            'stucourse.general_number',
+            'stucourse.year_number',
              DB::raw("(
                      SELECT TRIM(CONCAT(t.name, ' ', t.lastname))
                       FROM teachers t
@@ -171,24 +174,25 @@ class certification_Report extends Controller
         ->when($endAt, function ($query) use ($endAt) {
             $query->where('courses.end_date', '<=', $endAt);
         })
-           ->when($teacherName, function ($query, $teacherName) {
-
-    $query->whereExists(function ($sub) use ($teacherName) {
-        $sub->select(DB::raw(1))
-            ->from('teachers as t')
-            ->whereColumn('t.id', 'courses.teacher_id')
-            ->where(function ($q) use ($teacherName) {
-                $q->where('t.name', 'like', "%{$teacherName}%")
-                  ->orWhere('t.lastname', 'like', "%{$teacherName}%");
+        ->when($teacherName, function ($query, $teacherName) {
+            $query->where(function ($teacher) use ($teacherName) {
+                $teacher->whereExists(function ($sub) use ($teacherName) {
+                    $sub->selectRaw('1')
+                        ->from('teachers as t')
+                        ->whereColumn('t.id', 'courses.teacher_id')
+                        ->where(function ($q) use ($teacherName) {
+                            $q->where('t.name', 'like', "%{$teacherName}%")
+                                ->orWhere('t.lastname', 'like', "%{$teacherName}%");
+                        });
+                })->orWhere('courses.teacher_name', 'like', "%{$teacherName}%");
             });
-    })->orWhere('courses.teacher_name', 'like', "%{$teacherName}%");
-                })
+        })
 
         // ✅ أهم سطرين (يمنع الخربطة)
         ->orderBy('stucourse.page_number')
         ->orderBy('stucourse.course_id') // كل صفحة مع دورتها
 
-        ->orderBy('stucourse.general_number')
+        ->orderByRaw('CAST(stucourse.year_number AS UNSIGNED)')
 
         ->get();
 

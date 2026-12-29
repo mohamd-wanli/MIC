@@ -158,7 +158,7 @@ public function financialReport(Request $request)
                 'extra_student.nationality',
                  'extra_student.birth_date',
                 'stucourse.page_number',
-                'stucourse.general_number',
+                'stucourse.year_number',
                 'subjects.name as course_name',
                 'courses.start_date',
                 'courses.end_date',

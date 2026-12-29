@@ -412,7 +412,7 @@ public function Course_cancele()
         $students = DB::table('certificatestudent')
             ->join('students', 'certificatestudent.student_id', '=', 'students.id')
             ->join('extra_student', 'extra_student.student_id', '=', 'students.id')
-            ->join('stucourse', 'stucourse.student_id', '=', 'students.id')
+            ->join('stucourse', fn ($join) => Stucourse::joinCertificateGroup($join))
             ->select(
                 'students.id',
                 'certificatestudent.group_number',
@@ -421,7 +421,7 @@ public function Course_cancele()
                 'extra_student.mothername',
                 'extra_student.date_of_birth',
                 'extra_student.nationality',
-                'stucourse.general_number'
+                'stucourse.year_number'
             )
             ->get();
         return view('course.ended', compact('students'));
@@ -485,7 +485,7 @@ public function searchStudents(Request $request)
             ->join('students', 'stucourse.student_id', '=', 'students.id')
             ->leftJoin('extra_student', 'extra_student.student_id', '=', 'students.id')
             ->leftJoin('courses', 'stucourse.course_id', '=', 'courses.id')
-            ->leftJoin('certificatestudent', 'certificatestudent.student_id', '=', 'students.id')
+            ->leftJoin('certificatestudent', fn ($join) => Stucourse::joinCertificateGroup($join))
             ->leftJoin('subjects', 'courses.subject_id', '=', 'subjects.id')
             ->leftJoin('certificate_requests', function ($join) {
                 $join->on('stucourse.student_id', '=', 'certificate_requests.student_id')
@@ -499,6 +499,7 @@ public function searchStudents(Request $request)
         }
 
         $students = $students->select(
+            'stucourse.id as enrollment_id',
             'students.id',
             'students.fullname',
             'students.fathername',
@@ -506,7 +507,7 @@ public function searchStudents(Request $request)
             'extra_student.date_of_birth',
             'extra_student.nationality',
             'stucourse.page_number',
-            'stucourse.general_number',
+            'stucourse.year_number',
             'stucourse.certificate_number',
             'stucourse.input_date',
             'certificatestudent.group_number',
@@ -525,56 +526,73 @@ public function searchStudents(Request $request)
         return view('course.students', compact('students', 'pageNumber', 'availableYears', 'year'));
     }
 
-public function saveCertificateData(Request $request)
+    public function saveCertificateData(Request $request)
     {
-    // مصفوفة لتتبع عدد مرات استخدام كل رقم شهادة
-    $certificateCount = [];
-
-    foreach ($request->input('certificate_number', []) as $studentId => $certificateNumber) {
-        $inputDate = $request->input("input_date.$studentId");
-        $groupNumber = $request->input("group_number.$studentId");
-
-        if (!empty($certificateNumber)) {
-            // تحقق من عدد الطلاب المسجلين بنفس رقم الشهادة داخل قاعدة البيانات
-            $existingCount = DB::table('stucourse')
-                ->where('certificate_number', $certificateNumber)
-                ->count();
-
-            // التحقق من المدخلات الجديدة في الفورم نفسه
-            if (!isset($certificateCount[$certificateNumber])) {
-                $certificateCount[$certificateNumber] = 1;
-            } else {
-                $certificateCount[$certificateNumber]++;
-            }
-
-            // إذا كان هناك أكثر من 26 طالبًا بنفس رقم الشهادة، امنع الإدخال
-            if ($existingCount + $certificateCount[$certificateNumber] > 26) {
-                return redirect()->back()->with('error', "رقم الشهادة ($certificateNumber) تم تسجيله مسبقًا لعدد كافٍ من الطلاب، لا يمكنك إضافته لطالب آخر!");
-            }
-
-            // ✅ حذف الطالب من جدول `certificate_requests` عند إدخال رقم شهادة
-            DB::table('certificate_requests')
-                ->where('student_id', $studentId)
-                ->delete();
+        $data = $request->validate([
+            'page_number' => 'required|integer',
+            'certificate_number' => 'required|array',
+            'certificate_number.*' => 'nullable|integer|min:1|max:2147483647',
+            'group_number' => 'required|array',
+            'group_number.*' => 'nullable|integer|min:1|max:2147483647',
+            'input_date' => 'required|array',
+            'input_date.*' => 'nullable|integer|min:0|max:2147483647',
+        ]);
+        $ids = array_keys($data['certificate_number']);
+        if (array_keys($data['group_number']) !== $ids || array_keys($data['input_date']) !== $ids
+            || collect($ids)->contains(fn ($id) => !is_int($id) || $id < 1)) {
+            return back()->with('error', 'بيانات التسجيل غير مكتملة. أعد تحميل الصفحة.');
         }
 
-        // تحديث البيانات في جدول `stucourse`
-        DB::table('stucourse')
-            ->where('student_id', $studentId)
-            ->update([
-                'certificate_number' => $certificateNumber,
-                'input_date' => $inputDate,
-                'course_id' => DB::table('stucourse')->where('student_id', $studentId)->value('course_id')
-            ]);
+        DB::transaction(function () use ($data, $ids) {
+            $enrollments = DB::table('stucourse')
+                ->where('page_number', $data['page_number'])->whereIn('id', $ids)
+                ->whereNull('deleted_at')->orderBy('id')->lockForUpdate()->get();
+            if ($enrollments->count() !== count($ids)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'page_number' => 'تغيّرت تسجيلات هذه الصفحة. أعد تحميلها قبل الحفظ.',
+                ]);
+            }
 
-        // تحديث أو إدراج بيانات الطالب في جدول `certificatestudent`
-        DB::table('certificatestudent')->updateOrInsert(
-            ['student_id' => $studentId],
-            ['group_number' => $groupNumber]
-        );
-    }
+            // Count the final state, excluding the rows this form replaces.
+            $usage = array_count_values(array_map('intval', array_filter($data['certificate_number'])));
+            ksort($usage);
+            foreach ($usage as $number => $count) {
+                $others = DB::table('stucourse')->where('certificate_number', $number)
+                    ->whereNotIn('id', $ids)->whereNull('deleted_at')->lockForUpdate()->pluck('id');
+                if ($others->count() + $count > 26) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'certificate_number' => "لا يمكن استخدام رقم الشهادة ($number) لأكثر من 26 طالباً.",
+                    ]);
+                }
+            }
 
-    return redirect()->back()->with('success', 'تم حفظ البيانات بنجاح.');
+            foreach ($enrollments as $row) {
+                $id = $row->id;
+                $number = $data['certificate_number'][$id];
+                DB::table('stucourse')->where('id', $id)->update([
+                    'certificate_number' => $number,
+                    'input_date' => $data['input_date'][$id],
+                ]);
+
+                if ($number !== null) {
+                    DB::table('certificate_requests')->where('student_id', $row->student_id)
+                        ->where('course_id', $row->course_id)->delete();
+                }
+
+                $group = $data['group_number'][$id];
+                $membership = DB::table('certificatestudent')->where('student_id', $row->student_id);
+                if ($group !== null || (clone $membership)->whereNull('enrollment_id')->exists()) {
+                    DB::table('certificatestudent')->updateOrInsert(
+                        ['enrollment_id' => $id],
+                        ['student_id' => $row->student_id, 'group_number' => $group]
+                    );
+                } else {
+                    $membership->where('enrollment_id', $id)->delete();
+                }
+            }
+        }, 3);
+
+        return back()->with('success', 'تم حفظ البيانات بنجاح.');
     }
 
 public function showAssignGroupForm()
@@ -603,7 +621,7 @@ public function showGroupReport(Request $request)
             ->where('group_number', $groupNumber)
             ->join('students', 'certificatestudent.student_id', '=', 'students.id')
             ->join('extra_student', 'extra_student.student_id', '=', 'students.id')
-            ->join('stucourse', 'stucourse.student_id', '=', 'students.id')
+            ->join('stucourse', fn ($join) => Stucourse::joinCertificateGroup($join))
             ->join('courses', 'stucourse.course_id', '=', 'courses.id')
             ->join('subjects', 'courses.subject_id', '=', 'subjects.id')
             ->join('teachers', 'teachers.id', '=', 'courses.teacher_id')
@@ -633,15 +651,21 @@ public function showGroupReport(Request $request)
         return view('course.report', compact('students', 'groupNumber'));
     }
 
-public function removeFromGroup($studentId)
+    public function removeFromGroup(Request $request, $studentId)
     {
-        $student = DB::table('certificatestudent')->where('student_id', $studentId)->first();
-
-        if (!$student) {
-            return redirect()->back()->with('error', 'الطالب غير موجود في هذه المجموعة.');
+        $query = DB::table('stucourse')->where('student_id', $studentId)->whereNull('deleted_at');
+        if ($request->filled('enrollment_id')) {
+            $query->where('id', $request->integer('enrollment_id'));
+        }
+        $ids = $query->limit(2)->pluck('id');
+        if ($ids->count() !== 1) {
+            return back()->with('error', 'حدد تسجيل الدورة المطلوب لإزالة المجموعة.');
         }
 
-        DB::table('certificatestudent')->where('student_id', $studentId)->delete();
+        DB::table('certificatestudent')->updateOrInsert(
+            ['enrollment_id' => $ids->first()],
+            ['student_id' => $studentId, 'group_number' => null]
+        );
 
         return redirect()->back()->with('success', 'تم حذف الطالب من المجموعة بنجاح.');
     }

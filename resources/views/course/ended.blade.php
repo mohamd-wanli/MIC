@@ -51,7 +51,7 @@
     <table class="table">
         <thead>
             <tr>
-                <th>الرقم العام</th>
+                <th>الرقم السنوي</th>
                 <th>الاسم الكامل</th>
                 <th>اسم الأب</th>
                 <th>اسم الأم</th>
@@ -62,7 +62,7 @@
         <tbody>
             @foreach ($students as $student)
                 <tr>
-                    <td>{{ $student->general_number }}</td>
+                    <td>{{ $student->year_number ?? '—' }}</td>
                     <td>{{ $student->fullname }}</td>
                     <td>{{ $student->fathername }}</td>
                     <td>{{ $student->mothername }}</td>

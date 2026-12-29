@@ -415,7 +415,7 @@
                     <thead>
                         <tr>
                             <th scope="col">المعرف</th>
-                            <th scope="col">الرقم العام</th>
+                            <th scope="col">الرقم السنوي</th>
                             <th scope="col">الاسم الكامل</th>
                             <th scope="col">اسم الأب</th>
                             <th scope="col">اسم الأم</th>
@@ -428,7 +428,7 @@
                         @foreach ($students as $student)
                             <tr>
                                 <td class="text-muted small">{{ $student->student_id }}</td>
-                                <td class="fw-bold">{{ $student->general_number }}</td>
+                                <td class="fw-bold">{{ $student->year_number ?? '—' }}</td>
                                 <td class="fw-semibold text-dark text-start px-3">{{ $student->fullname }}</td>
                                 <td>{{ $student->fathername }}</td>
                                 <td>{{ $student->mothername }}</td>
@@ -615,7 +615,7 @@
                                     <th style="padding:3px;">نهاية الدورة</th>
                                     <th style="padding:3px;">هل الشهادة مطلوبة</th>
                                     <th style="padding:3px;">اسم المدرب</th>
-                                    <th style="padding:3px;">الرقم العام</th>
+                                    <th style="padding:3px;">الرقم السنوي</th>
                                 </tr>
                             </thead>
                         `);
@@ -628,7 +628,7 @@
                                 <tr>
                                     <td style="padding:3px;">دمشق</td>
                                     <td style="padding:3px;">مركز المأمون</td>
-                                    <td style="padding:3px;">${courseName}</td>
+                                    <td style="padding:3px;">${student.course_name || courseName}</td>
                                     <td style="padding:3px;">${fullname}</td>
                                     <td style="padding:3px;">${student.fathername || ''}</td>
                                     <td style="padding:3px;">${student.mothername || ''}</td>
@@ -640,7 +640,7 @@
                                     <td style="padding:3px;">${student.end_date || ''}</td>
                                     <td style="padding:3px; font-weight:bold;">${eligible}</td>
                                     <td style="padding:3px;">${student.teacherfull || ''}</td>
-                                    <td style="padding:3px;">${student.page_number || ''}</td>
+                                    <td style="padding:3px;">${student.year_number ?? '—'}</td>
                                 </tr>
                             `);
                         });

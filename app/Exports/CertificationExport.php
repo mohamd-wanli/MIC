@@ -31,7 +31,7 @@ class CertificationExport implements FromArray, WithCustomStartCell
         $totalPages = $grouped->count();
         $pageIndex  = 0;
 
-        $emptyRow = array_fill(0, 13, '');
+        $emptyRow = array_fill(0, 14, '');
 
         foreach ($grouped as $pageNumber => $studentsInPage) {
 
@@ -51,6 +51,7 @@ class CertificationExport implements FromArray, WithCustomStartCell
                 'بداية الدورة',
                 'نهاية الدورة',
                 'هل الشهادة مطلوبة',
+                'الرقم السنوي',
             ];
 
             foreach ($studentsInPage as $student) {
@@ -83,6 +84,7 @@ class CertificationExport implements FromArray, WithCustomStartCell
                     $student->start_date ?? '',
                     $student->end_date ?? '',
                     $eligible,
+                    $student->year_number ?? '',
                 ];
             }
 
@@ -90,7 +92,7 @@ class CertificationExport implements FromArray, WithCustomStartCell
                 $rows[] = $emptyRow;
                 $rows[] = $emptyRow;
                 $rows[] = $emptyRow;
-                $rows[] = ['العام : 2026'];
+                $rows[] = $emptyRow;
             }
         }
 

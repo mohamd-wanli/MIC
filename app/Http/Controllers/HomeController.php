@@ -43,7 +43,7 @@ class HomeController extends Controller
         ->where('certificatestudent.group_number', $groupNumber)
         ->join('students',         'certificatestudent.student_id', '=', 'students.id')
         ->leftJoin('extra_student','extra_student.student_id',      '=', 'students.id')
-        ->join('stucourse',        'stucourse.student_id',          '=', 'students.id')
+        ->join('stucourse', fn ($join) => \App\Models\Stucourse::joinCertificateGroup($join))
         ->join('courses',          'stucourse.course_id',           '=', 'courses.id')
         ->join('subjects',         'courses.subject_id',            '=', 'subjects.id')
         ->select(
