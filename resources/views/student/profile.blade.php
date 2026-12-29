@@ -743,10 +743,36 @@
                         </div>
 
                         {{-- Row 3: Education, Address, English Names, Certificate Date --}}
-                        <div class="acc-field">
-                            <label>المستوى الثقافي</label>
-                            <input type="text" name="cultural_level" class="form-control" value="{{ old('cultural_level', $y->cultural_level) }}">
-                        </div>
+                       <div class="acc-field">
+    <label>المستوى الثقافي</label>
+    @php
+        $culturalLevels = [
+            'متعلم',
+            'التعليم الأساسي',
+            'الإعدادي',
+            'ثانوي علمي',
+            'ثانوي أدبي',
+            'معهد',
+            'جامعة',
+        ];
+
+        $selectedLevel = old('cultural_level', $y->cultural_level);
+    @endphp
+
+    <select name="cultural_level" class="form-select">
+        <option value="">اختر المستوى الثقافي</option>
+
+        @if($selectedLevel && !in_array($selectedLevel, $culturalLevels, true))
+            <option value="{{ $selectedLevel }}" selected>{{ $selectedLevel }}</option>
+        @endif
+
+        @foreach($culturalLevels as $level)
+            <option value="{{ $level }}" {{ $selectedLevel === $level ? 'selected' : '' }}>
+                {{ $level }}
+            </option>
+        @endforeach
+    </select>
+</div>
                         <div class="acc-field">
                             <label>العنوان</label>
                             <input type="text" name="address" class="form-control" value="{{ old('address', $y->address) }}">

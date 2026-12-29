@@ -415,7 +415,7 @@
                     <thead>
                         <tr>
                             <th scope="col">المعرف</th>
-                            <th scope="col">الرقم السنوي</th>
+                            <th scope="col">الرقم العام</th>
                             <th scope="col">الاسم الكامل</th>
                             <th scope="col">اسم الأب</th>
                             <th scope="col">اسم الأم</th>
@@ -640,7 +640,7 @@
                                     <td style="padding:3px;">${student.end_date || ''}</td>
                                     <td style="padding:3px; font-weight:bold;">${eligible}</td>
                                     <td style="padding:3px;">${student.teacherfull || ''}</td>
-                                    <td style="padding:3px;">${student.year_number ?? '—'}</td>
+                                    <td style="padding:3px;">${student.page_number ?? '—'}</td>
                                 </tr>
                             `);
                         });
