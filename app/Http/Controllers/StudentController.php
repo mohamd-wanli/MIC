@@ -253,6 +253,7 @@ public function printProfile(int $id)
             'page_number',
             'serial_number',
             'year_number',
+            'certificate_number',
             'enrollment_year',
             'printed_at'
         );

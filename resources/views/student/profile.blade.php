@@ -851,7 +851,9 @@
                             <th>إلى</th>
                             <th>السعر</th>
                             <th>الصفحة</th>
-<th>السنة / رقم العام</th>                            <th>التسلسل</th>
+                            <th>رقم الشهادة</th>
+                            <th>السنة / رقم العام</th>
+                            <th>التسلسل</th>
                             <th>المتبقي</th>
                             <th>الطباعة</th>
                             <th>التقدير</th>
@@ -875,6 +877,7 @@
                                 <td>{{ $course->end_hour }}</td>
                                 <td><strong>{{ number_format($course->price) }}</strong></td>
                                 <td>{{ $course->pivot->page_number ?? '—' }}</td>
+                                <td class="fw-semibold">{{ $course->pivot->certificate_number ?? '—' }}</td>
                                 <td>
     <strong style="color: #4f46e5;">
         {{ $course->pivot->enrollment_year ?? '—' }}
@@ -925,7 +928,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="14" style="padding: 16px; color: #94a3b8;">لا توجد دورات مسجلة لهذا الطالب</td>
+                                <td colspan="15" style="padding: 16px; color: #94a3b8;">لا توجد دورات مسجلة لهذا الطالب</td>
                             </tr>
                         @endforelse
                     </tbody>
