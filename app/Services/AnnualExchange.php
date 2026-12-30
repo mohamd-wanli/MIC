@@ -10,7 +10,7 @@ use JsonException;
 
 class AnnualExchange
 {
-    public function __construct(private StudentYearNumberService $numbers) {}
+    public function __construct(private StudentYearNumberService $numbers, private CertificateSnapshot $snapshots) {}
 
     private function cipher(): Encrypter
     {
@@ -48,10 +48,14 @@ class AnnualExchange
     public function export(int $year): string
     {
         $this->checkHistory($year);
-        $students = $this->local($year)->map(fn ($row) => [
-            'id' => (int) $row->source_id, 'name' => trim((string) $row->fullname),
-        ])->all();
-        $data = ['version' => 1, 'branch' => 'B', 'year' => $year, 'students' => $students];
+        $data = DB::transaction(function () use ($year) {
+            $details = $year >= CertificateSnapshot::FIRST_YEAR ? $this->snapshots->capture($year) : [];
+            $students = $this->local($year)->map(fn ($row) => [
+                'id' => (int) $row->source_id, 'name' => trim((string) $row->fullname),
+            ])->all();
+
+            return ['version' => $details ? 2 : 1, 'branch' => 'B', 'year' => $year, 'students' => $students] + $details;
+        });
         $this->validate($data);
         $file = $this->cipher()->encryptString(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
         if (strlen($file) > 10 * 1024 * 1024) {
@@ -65,8 +69,8 @@ class AnnualExchange
     {
         $seen = [];
         foreach ($data['students'] as $row) {
-            if (!is_array($row) || !is_int($row['id'] ?? null) || $row['id'] < 1
-                || isset($seen[$row['id']]) || !is_string($row['name'] ?? null)
+            if (! is_array($row) || ! is_int($row['id'] ?? null) || $row['id'] < 1
+                || isset($seen[$row['id']]) || ! is_string($row['name'] ?? null)
                 || trim($row['name']) === '' || mb_strlen($row['name']) > 800) {
                 throw ValidationException::withMessages(['file' => 'بيانات الطالب ناقصة أو رقم الطالب مكرر في الملف.']);
             }
@@ -82,14 +86,15 @@ class AnnualExchange
         } catch (DecryptException|JsonException $e) {
             throw ValidationException::withMessages(['file' => 'تعذر فتح الملف. تحقق من سلامته وتطابق المفتاح بين المبنيين.']);
         }
-        if (($data['version'] ?? null) !== 1 || ($data['branch'] ?? null) !== 'B'
-            || ($data['year'] ?? null) !== $year || !is_array($data['students'] ?? null)
-            || !array_is_list($data['students'])) {
+        if (($data['version'] ?? null) !== ($year >= CertificateSnapshot::FIRST_YEAR ? 2 : 1)
+            || ($data['branch'] ?? null) !== 'B'
+            || ($data['year'] ?? null) !== $year || ! is_array($data['students'] ?? null)
+            || ! array_is_list($data['students'])) {
             throw ValidationException::withMessages(['file' => 'اختر ملف المبنى B المطابق للسنة المحددة.']);
         }
         $this->validate($data);
 
-        return $data['students'];
+        return $data;
     }
 
     public function changes(int $year, array $students, bool $lock = false): array
@@ -99,7 +104,7 @@ class AnnualExchange
         $new = $conflicts = [];
         foreach ($students as $student) {
             $id = $student['id'];
-            if (!$known->has($id)) {
+            if (! $known->has($id)) {
                 $new[] = $student;
             } elseif ($known[$id] !== $student['name']) {
                 $conflicts[] = $student + ['previous' => $known[$id]];
@@ -109,12 +114,17 @@ class AnnualExchange
         return compact('new', 'conflicts') + ['total' => count($students)];
     }
 
-    public function import(int $year, string $file, int $user, array $approvedChanges): int
+    public function import(int $year, string $file, int $user, array $approvedChanges, array $approvedRemovals = []): int
     {
-        $students = $this->read($file, $year);
+        $data = $this->read($file, $year);
+        $students = $data['students'];
 
-        return DB::transaction(function () use ($year, $file, $students, $user, $approvedChanges) {
+        return DB::transaction(function () use ($year, $file, $students, $user, $approvedChanges, $approvedRemovals, $data) {
             $last = $this->numbers->lockYear($year);
+            $snapshot = $data['version'] === 2 ? $this->snapshots->inspect($data, true) : null;
+            if (($snapshot['removed'] ?? []) != $approvedRemovals) {
+                throw ValidationException::withMessages(['file' => 'تغيّرت التسجيلات المستبعدة. أعد معاينة الملف قبل التأكيد.']);
+            }
             $changes = $this->changes($year, $students, true);
             if ($changes['conflicts'] !== $approvedChanges) {
                 throw ValidationException::withMessages(['file' => 'تغيّرت الأسماء المسجلة. راجع الملف قبل الاستيراد.']);
@@ -141,6 +151,9 @@ class AnnualExchange
                 DB::table('annual_imports')->insert($rows);
             }
             $this->numbers->advance($year, $last);
+            if ($snapshot) {
+                $this->snapshots->apply($snapshot);
+            }
 
             return $added;
         }, 3);

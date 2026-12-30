@@ -260,6 +260,8 @@
 @endsection
 
 @section('content')
+@include('course.partials.branch-link')
+@foreach($errors->all() as $error) <div class="alert alert-danger">{{ $error }}</div> @endforeach
 <div class="cert-report-wrapper">
 
     {{-- ==========================================================
@@ -384,8 +386,14 @@
             </div>
 
             @if(!empty($page_number))
+                <label class="info-pill">اسم الفرع في الطباعة
+                    <select class="form-select form-select-sm w-auto" id="print-branch">
+                        <option>حلبوني</option>
+                        <option>فيكتوريا</option>
+                    </select>
+                </label>
                 <span class="badge bg-dark px-3 py-2 rounded-pill fs-6">
-                    صفحة رقم: {{ $page_number }}
+                    المبنى {{ $courseInfo->branch }} · صفحة رقم {{ $page_number }}
                 </span>
             @endif
         </div>
@@ -415,7 +423,7 @@
                     <thead>
                         <tr>
                             <th scope="col">المعرف</th>
-                            <th scope="col">الرقم العام</th>
+                            <th scope="col">الرقم السنوي</th>
                             <th scope="col">الاسم الكامل</th>
                             <th scope="col">اسم الأب</th>
                             <th scope="col">اسم الأم</th>
@@ -532,6 +540,11 @@
             return isHalabouni ? 'حلبوني' : 'فيكتوريا';
         }
 
+        const printBranch = document.getElementById('print-branch');
+        if (printBranch) {
+            printBranch.value = getBranchName(@js($courseInfo->course_name ?? ''));
+        }
+
         $('#studentReport').DataTable({
             dom: 'Bfrtip',
             buttons: [
@@ -554,12 +567,12 @@
 
                         // Data from PHP
                         var pageNumber     = '{{ $page_number ?? "" }}';
-                        var year           = '{{ date("Y") }}';
+                        var year           = '{{ $courseInfo->enrollment_year ?? date("Y") }}';
                         var courseName     = '{{ $courseInfo->course_name ?? "" }}';
                         var courseDays     = '{{ $courseInfo->days_of_course ?? "" }}';
                         var startHour      = formatTo12Hour('{{ $courseInfo->start_hour ?? "" }}');
                         var endHour        = formatTo12Hour('{{ $courseInfo->end_hour ?? "" }}');
-                        var branchName     = getBranchName(courseName);
+                        var branchName     = printBranch.value;
                         var studentsData   = @json($students ?? []);
                         var departmentName = '{{ $courseInfo->department_name ?? "" }}';
 
@@ -621,28 +634,22 @@
                         `);
 
                         var tbody = $('<tbody></tbody>');
-                        studentsData.forEach(function(student) {
-                            var eligible = student.certificate_eligible ? 'نعم' : 'لا';
-                            var fullname = (student.firstname || '') + ' ' + (student.lastname || '');
-                            tbody.append(`
-                                <tr>
-                                    <td style="padding:3px;">دمشق</td>
-                                    <td style="padding:3px;">مركز المأمون</td>
-                                    <td style="padding:3px;">${student.course_name || courseName}</td>
-                                    <td style="padding:3px;">${fullname}</td>
-                                    <td style="padding:3px;">${student.fathername || ''}</td>
-                                    <td style="padding:3px;">${student.mothername || ''}</td>
-                                    <td style="padding:3px;">${student.mobile || ''}</td>
-                                    <td style="padding:3px;">${student.date_of_birth || ''}</td>
-                                    <td style="padding:3px; white-space:nowrap;">${student.national_number || ''}</td>
-                                    <td style="padding:3px;">${student.nationality || ''}</td>
-                                    <td style="padding:3px;">${student.start_date || ''}</td>
-                                    <td style="padding:3px;">${student.end_date || ''}</td>
-                                    <td style="padding:3px; font-weight:bold;">${eligible}</td>
-                                    <td style="padding:3px;">${student.teacherfull || ''}</td>
-                                    <td style="padding:3px;">${student.page_number ?? '—'}</td>
-                                </tr>
-                            `);
+                        studentsData.forEach(function (student) {
+                            const name = [student.firstname, student.lastname].filter(Boolean).join(' ');
+                            const values = [
+                                'دمشق', 'مركز المأمون', student.course_name, name || student.fullname,
+                                student.fathername, student.mothername, student.mobile, student.date_of_birth,
+                                student.national_number, student.nationality, student.start_date, student.end_date,
+                                student.certificate_eligible ? 'نعم' : 'لا', student.teacherfull, student.year_number ?? '—'
+                            ];
+                            const row = $('<tr>');
+                            values.forEach((value, index) => {
+                                const cell = $('<td>').css('padding', '3px').text(value ?? '');
+                                if (index === 8) cell.css('white-space', 'nowrap');
+                                if (index === 12) cell.css('font-weight', 'bold');
+                                row.append(cell);
+                            });
+                            tbody.append(row);
                         });
 
                         newTable.append(tbody);

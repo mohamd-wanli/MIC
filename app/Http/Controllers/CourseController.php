@@ -9,6 +9,8 @@ use App\Models\Department;
 use App\Models\Payment;
 use App\Models\Stucourse;
 use App\Models\Student;
+use App\Services\BranchCertificates;
+use App\Services\CertificateSnapshot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -223,80 +225,49 @@ public function saveAllCourseGrades(Request $request)
     }
 
     public function assignPageNumbers(Request $request)
-{
-    $request->validate([
-        'course_id'   => 'required|exists:courses,id',
-        'page_number' => 'required|integer',
-    ]);
+    {
+        $request->validate([
+            'course_id' => 'required|integer|min:1',
+            'page_number' => 'required|integer|min:1|max:2147483647',
+            'branch' => 'sometimes|in:A,B',
+        ]);
+        $remote = $request->input('branch') === 'B';
+        abort_if($remote && !BranchCertificates::allowed(), 403);
+        $id = $request->integer('course_id');
+        $page = $request->integer('page_number');
 
-     $course = Course::findOrFail($request->course_id);
-       $newPage = $request->page_number;
-     $students=$course->students;
-    // Check if any student in this course already has a page number
-    $hasPageNumber = DB::table('stucourse')
-                        ->where('course_id', $course->id)
-                        ->whereNotNull('page_number')
-                        ->exists();
+        return DB::transaction(function () use ($remote, $id, $page) {
+            CertificateSnapshot::lock(0);
+            $local = DB::table('stucourse')->where('page_number', $page);
+            $imported = DB::table('branch_courses')->where('page_number', $page);
+            if ($remote) {
+                $imported->where('id', '!=', $id);
+            } else {
+                Course::lockForUpdate()->findOrFail($id);
+                $local->where('course_id', '!=', $id);
+            }
+            if ($local->exists() || $imported->exists()) {
+                return back()->with('error', 'رقم الصفحة مستخدم لدورة أخرى في أحد المبنيين.');
+            }
 
+            if ($remote) {
+                $course = DB::table('branch_courses')->where('id', $id);
+                abort_unless($course->lockForUpdate()->first(), 404);
+                $course->update(['page_number' => $page]);
+            } else {
+                $rows = DB::table('stucourse')->where('course_id', $id)->whereNull('deleted_at');
+                if (!$rows->exists()) {
+                    return back()->with('error', 'لا يوجد طلاب مسجلون في الدورة.');
+                }
+                abort_if(config('registry.branch') === 'B' &&
+                    (clone $rows)->where('enrollment_year', '>=', CertificateSnapshot::FIRST_YEAR)->exists(), 403);
+                $rows->update(['page_number' => $page]);
+                session(['selected_courses' => array_values(array_diff(session('selected_courses', []), [$id]))]);
+            }
 
-    $pageExists=DB::table('stucourse')->where('page_number',$newPage)
-    ->where('course_id','!=',$course->id)->exists();
-
-       if($pageExists){
-        return redirect()->back()->with('error', 'رقم الصفحة موجود مسبقاً لدورة أخرى');
-       }
-
-
-    foreach($students as $student){
-        Stucourse::updateOrCreate(
-            [
-                'student_id' => $student->id,
-                'course_id' => $course->id,
-            ],
-            ['page_number'=>$newPage]
-        );
+            return back()->with('success', "تم حفظ رقم الصفحة $page.");
+        }, 3);
     }
-
-    // // Get all students of this course
-    // $students = $course->students()->orderBy('student_id')->get();
-
-    // // If no page number was assigned before, we need to generate general numbers
-    // if (!$hasPageNumber) {
-    //     // Get the last general number for this year
-    //     $courseYear = Carbon::parse($course->end_date)->year;
-    //     $lastGlobalGeneralNumber = DB::table('stucourse')
-    //         ->join('courses', 'stucourse.course_id', '=', 'courses.id')
-    //         ->whereYear('courses.end_date', $courseYear)
-    //         ->max('stucourse.general_number') ?? 0;
-    // }
-
-    // foreach ($students as $student) {
-    //     $data = [
-    //         'page_number' => $newPageNumber,
-    //     ];
-
-        // // Only assign general_number if it's the first time (no page number existed before)
-        // if (!$hasPageNumber) {
-        //     $lastGlobalGeneralNumber++;
-        //     $data['general_number'] = $lastGlobalGeneralNumber;
-        // }
-
-    //     DB::table('stucourse')
-    //         ->where('course_id', $course->id)
-    //         ->where('student_id', $student->id)
-    //         ->update($data);
-    // }
-
-    // Remove course from session (as before)
-    $selectedCourses = session('selected_courses', []);
-    if (($key = array_search($course->id, $selectedCourses)) !== false) {
-        unset($selectedCourses[$key]);
-        session(['selected_courses' => array_values($selectedCourses)]);
-    }
-
-    return redirect()->back()
-        ->with('success', 'تم إدخال رقم الصفحة' . ($hasPageNumber ? ' وتحديثه' : '') . ' وحذف الدورة من قائمة قيد العمل.');
-}
 
 public function edit($id)
     {
@@ -478,6 +449,10 @@ public function Course_complete(Request $request)
 
 public function searchStudents(Request $request)
     {
+        $request->validate([
+            'page_number' => 'nullable|integer|min:1|max:2147483647',
+            'year' => 'nullable|integer|between:1900,9999',
+        ]);
         $pageNumber = $request->input('page_number');
         $year = $request->input('year'); // إضافة البحث بالسنة
 
@@ -491,6 +466,8 @@ public function searchStudents(Request $request)
                 $join->on('stucourse.student_id', '=', 'certificate_requests.student_id')
                      ->on('stucourse.course_id', '=', 'certificate_requests.course_id');
             }) // التحقق من وجود الطالب في طلبات الشهادة
+            ->whereNull('stucourse.deleted_at')
+            ->whereNotNull('stucourse.page_number')
             ->where('stucourse.page_number', $pageNumber);
 
         // إضافة فلترة حسب السنة إذا تم تحديدها
@@ -518,18 +495,31 @@ public function searchStudents(Request $request)
         )->get();
 
         // جلب السنوات المتاحة لعرضها في القائمة المنسدلة
-        $availableYears = DB::table('courses')
-            ->selectRaw('YEAR(end_date) as year')
-            ->distinct()
-            ->pluck('year');
+        $yearExpression = DB::getDriverName() === 'sqlite'
+            ? "strftime('%Y', end_date) as year" : 'YEAR(end_date) as year';
+        $availableYears = DB::table('courses')->selectRaw($yearExpression)->distinct()->pluck('year');
 
-        return view('course.students', compact('students', 'pageNumber', 'availableYears', 'year'));
+        $remote = false;
+        if (BranchCertificates::allowed()) {
+            $availableYears = $availableYears->merge(DB::table('branch_courses')
+                ->selectRaw($yearExpression)
+                ->distinct()->pluck('year'))->filter()->unique()->sortDesc();
+            if ($pageNumber && DB::table('branch_courses')->where('page_number', $pageNumber)->exists()) {
+                $remote = true;
+                $students = BranchCertificates::query()->where('c.page_number', $pageNumber)
+                    ->when($year, fn ($q) => $q->whereYear('c.end_date', $year))
+                    ->orderBy('a.year_number')->get();
+            }
+        }
+
+        return view('course.students', compact('students', 'pageNumber', 'availableYears', 'year', 'remote'));
     }
 
     public function saveCertificateData(Request $request)
     {
         $data = $request->validate([
-            'page_number' => 'required|integer',
+            'page_number' => 'required|integer|min:1|max:2147483647',
+            'branch' => 'sometimes|in:A,B',
             'certificate_number' => 'required|array',
             'certificate_number.*' => 'nullable|integer|min:1|max:2147483647',
             'group_number' => 'required|array',
@@ -543,10 +533,18 @@ public function searchStudents(Request $request)
             return back()->with('error', 'بيانات التسجيل غير مكتملة. أعد تحميل الصفحة.');
         }
 
-        DB::transaction(function () use ($data, $ids) {
-            $enrollments = DB::table('stucourse')
-                ->where('page_number', $data['page_number'])->whereIn('id', $ids)
-                ->whereNull('deleted_at')->orderBy('id')->lockForUpdate()->get();
+        $remote = $request->input('branch') === 'B';
+        abort_if($remote && !BranchCertificates::allowed(), 403);
+        DB::transaction(function () use ($data, $ids, $remote) {
+            CertificateSnapshot::lock(0);
+            $query = $remote
+                ? DB::table('branch_enrollments')->where('active', true)
+                    ->whereIn('branch_course_id', DB::table('branch_courses')->select('id')
+                        ->where('page_number', $data['page_number']))
+                : DB::table('stucourse')->whereNull('deleted_at')->where('page_number', $data['page_number']);
+            $enrollments = $query->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            abort_if(config('registry.branch') === 'B' &&
+                $enrollments->contains(fn ($row) => $row->enrollment_year >= CertificateSnapshot::FIRST_YEAR), 403);
             if ($enrollments->count() !== count($ids)) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'page_number' => 'تغيّرت تسجيلات هذه الصفحة. أعد تحميلها قبل الحفظ.',
@@ -557,9 +555,10 @@ public function searchStudents(Request $request)
             $usage = array_count_values(array_map('intval', array_filter($data['certificate_number'])));
             ksort($usage);
             foreach ($usage as $number => $count) {
-                $others = DB::table('stucourse')->where('certificate_number', $number)
-                    ->whereNotIn('id', $ids)->whereNull('deleted_at')->lockForUpdate()->pluck('id');
-                if ($others->count() + $count > 26) {
+                $local = DB::table('stucourse')->where('certificate_number', $number)->whereNull('deleted_at');
+                $imported = DB::table('branch_enrollments')->where('certificate_number', $number);
+                ($remote ? $imported : $local)->whereNotIn('id', $ids);
+                if ($local->count() + $imported->count() + $count > 26) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'certificate_number' => "لا يمكن استخدام رقم الشهادة ($number) لأكثر من 26 طالباً.",
                     ]);
@@ -569,6 +568,14 @@ public function searchStudents(Request $request)
             foreach ($enrollments as $row) {
                 $id = $row->id;
                 $number = $data['certificate_number'][$id];
+                if ($remote) {
+                    DB::table('branch_enrollments')->where('id', $id)->update([
+                        'certificate_number' => $number,
+                        'input_date' => $data['input_date'][$id],
+                        'group_number' => $data['group_number'][$id],
+                    ]);
+                    continue;
+                }
                 DB::table('stucourse')->where('id', $id)->update([
                     'certificate_number' => $number,
                     'input_date' => $data['input_date'][$id],
@@ -617,36 +624,8 @@ public function showGroupReport(Request $request)
             return view('course.report')->with('error', 'يرجى إدخال رقم المجموعة.');
         }
 
-        $students = DB::table('certificatestudent')
-            ->where('group_number', $groupNumber)
-            ->join('students', 'certificatestudent.student_id', '=', 'students.id')
-            ->join('extra_student', 'extra_student.student_id', '=', 'students.id')
-            ->join('stucourse', fn ($join) => Stucourse::joinCertificateGroup($join))
-            ->join('courses', 'stucourse.course_id', '=', 'courses.id')
-            ->join('subjects', 'courses.subject_id', '=', 'subjects.id')
-            ->join('teachers', 'teachers.id', '=', 'courses.teacher_id')
-            ->select(
-                'students.id',
-                'students.fullname',
-                'students.fathername',
-                'students.national_number',
-                'extra_student.mothername',
-                'extra_student.notes',
-                'extra_student.date_of_birth',
-                'extra_student.nationality',
-                'certificatestudent.group_number',
-                'subjects.name as course_name',
-                'courses.start_date',
-                'courses.end_date',
-                'courses.coursenumber',
-                // 'courses.teacher_name',
-                DB::raw("(SELECT TRIM(CONCAT(name ,' ',lastname))
-                FROM teachers WHERE teachers.id = courses.teacher_id
-                ) as teacherName"),
-                'stucourse.certificate_number',
-                'stucourse.page_number',
-            )
-            ->get();
+        $request->validate(['group_number' => 'required|integer|min:1']);
+        $students = BranchCertificates::group((int) $groupNumber);
 
         return view('course.report', compact('students', 'groupNumber'));
     }
@@ -694,7 +673,11 @@ public function searchPage(Request $request, $courseId)
                 $query->where('courses.id', $courseId);
             }
 
-            $results = $query->get();
+            $results = $query->whereNull('stucourse.deleted_at')->get();
+            if ($courseId == 0 && BranchCertificates::allowed()) {
+                $results = $results->concat(BranchCertificates::query()
+                    ->where('e.certificate_number', $certificateNumber)->get());
+            }
         }
 
         return view('course.search_certificate', compact('results', 'certificateNumber', 'courseId'));
@@ -706,12 +689,19 @@ public function searchByName(Request $request)
         $results = collect(); // إنشاء مجموعة فارغة حتى لا تظهر نتائج تلقائيًا
 
         if ($studentName) { // البحث فقط إذا تم إدخال اسم الطالب
-            $results = Student::where('fullname', 'like', '%'. $studentName . '%')
-                ->orwhere('fathername', 'like', '%'. $studentName . '%')
+            $results = Student::where(fn ($q) => $q->where('students.fullname', 'like', "%{$studentName}%")
+                    ->orWhere('students.fathername', 'like', "%{$studentName}%"))
+                ->whereNull('stucourse.deleted_at')
                 ->join('stucourse', 'students.id', '=', 'stucourse.student_id')
                 ->join('courses', 'stucourse.course_id', '=', 'courses.id')
                 ->select('students.*', 'stucourse.certificate_number', 'stucourse.page_number', 'courses.subject_id', 'courses.start_date', 'courses.end_date')
                 ->get();
+        }
+
+        if ($studentName && BranchCertificates::allowed()) {
+            $matches = BranchCertificates::query()->where(fn ($q) =>
+                $q->where('a.fullname', 'like', "%{$studentName}%")->orWhere('p.fathername', 'like', "%{$studentName}%"));
+            $results = $results->toBase()->concat($matches->get());
         }
 
         return view('course.searchByName', compact('results', 'studentName'));

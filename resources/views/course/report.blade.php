@@ -711,7 +711,7 @@
                             @foreach ($students as $index => $student)
                                 <tr>
                                     <td>{{ $index + 1 }}</td>
-                                    <td><strong>{{ $student->fullname }}</strong></td>
+                                    <td><strong>{{ $student->fullname }}</strong> @if(isset($student->branch)) <small>(B)</small> @endif</td>
                                     <td>{{ $student->date_of_birth ?? '—' }}</td>
                                     <td>
                                         @if($student->national_number)

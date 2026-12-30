@@ -7,6 +7,7 @@
 @endsection
 
 @section('content')
+@include('course.partials.branch-link')
 <div class="container-fluid px-2 px-md-3">
 
     @if (session('success'))
@@ -139,14 +140,18 @@
                                 </td>
                                 @can('اضافة رقم صفحة')
                                     <td>
+                                        @if(config('registry.branch') !== 'B' || !$course->students->contains(fn ($student) => $student->pivot->enrollment_year >= \App\Services\CertificateSnapshot::FIRST_YEAR))
                                         <form action="{{ route('courses.assignPageNumbers') }}" method="POST" class="d-inline-flex gap-1 align-items-center">
                                             @csrf
                                             <input type="hidden" name="course_id" value="{{ $course->id }}">
-                                            <input type="number" name="page_number" class="form-control mini-input" placeholder="الرقم" required min="0">
+                                            <input type="number" name="page_number" class="form-control mini-input" placeholder="الرقم" required min="1">
                                             <button type="submit" class="table-action-btn btn-success-sm">
                                                 <i class="fas fa-save"></i> حفظ
                                             </button>
                                         </form>
+                                        @else
+                                            <span>لدى قسم الشهادات في A</span>
+                                        @endif
                                     </td>
                                 @endcan
                             </tr>

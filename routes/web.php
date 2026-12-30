@@ -33,6 +33,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PaymentHandoverController;
 use App\Http\Controllers\AnnualRegistryController;
 
+Route::get('/branch-courses', [\App\Http\Controllers\BranchCertificateController::class, 'index'])
+    ->middleware(['auth', 'can:central-certificates'])->name('branch.courses');
+
 Route::middleware(['auth', 'can:annual-registry'])->prefix('annual-registry')
     ->name('registry.')->controller(AnnualRegistryController::class)->group(function () {
         Route::get('/', 'index')->name('index');
@@ -205,9 +208,9 @@ Route::get('/courses/edit/{id}', [CourseController::class, 'edit'])->name('editc
 Route::get('Course_active', [CourseController::class, 'Course_active']);
 Route::get('Course_cancele', [CourseController::class, 'Course_cancele']);
 Route::get('Course_complete', [CourseController::class, 'Course_complete']);
-Route::post('/courses/assign-page-numbers', [CourseController::class, 'assignPageNumbers'])->name('courses.assignPageNumbers');
+Route::post('/courses/assign-page-numbers', [CourseController::class, 'assignPageNumbers'])->middleware('auth')->name('courses.assignPageNumbers');
 Route::get('/students/search', [CourseController::class, 'searchStudents'])->name('students.search');
-Route::post('/save-certificate-data', [CourseController::class, 'saveCertificateData'])->name('saveCertificateData');
+Route::post('/save-certificate-data', [CourseController::class, 'saveCertificateData'])->middleware('auth')->name('saveCertificateData');
 Route::get('/assign-group', [CourseController::class, 'showAssignGroupForm'])->name('assign.group.form');
 Route::get('/report', [CourseController::class, 'showGroupReport'])->name('group.report');
 Route::delete('/students/remove/{id}', [CourseController::class, 'removeFromGroup'])->name('students.removeFromGroup');

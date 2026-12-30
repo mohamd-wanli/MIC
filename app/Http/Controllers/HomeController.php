@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\GroupReportExport;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\Services\BranchCertificates;
 use Maatwebsite\Excel\Facades\Excel;
 
 class HomeController extends Controller
@@ -38,35 +38,8 @@ class HomeController extends Controller
             ->with('error', 'يجب إدخال رقم المجموعة قبل التصدير');
     }
 
-    // Build the same query used in showGroupReport()
-    $students = DB::table('certificatestudent')
-        ->where('certificatestudent.group_number', $groupNumber)
-        ->join('students',         'certificatestudent.student_id', '=', 'students.id')
-        ->leftJoin('extra_student','extra_student.student_id',      '=', 'students.id')
-        ->join('stucourse', fn ($join) => \App\Models\Stucourse::joinCertificateGroup($join))
-        ->join('courses',          'stucourse.course_id',           '=', 'courses.id')
-        ->join('subjects',         'courses.subject_id',            '=', 'subjects.id')
-        ->select(
-            'students.fullname',
-            'students.fathername',
-            'students.national_number',
-            'extra_student.mothername',
-            'extra_student.date_of_birth',
-            'extra_student.nationality',
-            'extra_student.notes',
-            'certificatestudent.group_number',
-            'subjects.name as subject_name',
-            'courses.start_date',
-            'courses.end_date',
-            'stucourse.certificate_number',
-            'stucourse.page_number',
-            DB::raw("(SELECT TRIM(CONCAT(t.name, ' ', t.lastname))
-                      FROM teachers t
-                      WHERE t.id = courses.teacher_id
-                      LIMIT 1) as teacherName")
-        )
-        ->orderBy('students.fullname')
-        ->get();
+    $request->validate(['group_number' => 'required|integer|min:1']);
+    $students = BranchCertificates::group((int) $groupNumber);
 
     if ($students->isEmpty()) {
         return redirect()

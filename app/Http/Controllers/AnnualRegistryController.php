@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\AnnualRegistryExport;
 use App\Services\AnnualExchange;
+use App\Services\CertificateSnapshot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -73,21 +74,23 @@ class AnnualRegistryController extends Controller
         ]);
     }
 
-    public function preview(Request $request)
+    public function preview(Request $request, CertificateSnapshot $snapshots)
     {
         abort_unless(config('registry.branch') === 'A', 403);
         $year = $this->year($request);
         $request->validate(['file' => 'required|file|max:10240']);
         $file = $request->file('file')->get();
-        $changes = $this->exchange->changes($year, $this->exchange->read($file, $year));
+        $data = $this->exchange->read($file, $year);
+        $snapshot = $data['version'] === 2 ? $snapshots->inspect($data) : null;
+        $changes = $this->exchange->changes($year, $data['students']);
         $token = Str::random(48);
-        if ($changes['new'] || $changes['conflicts']) {
+        if ($snapshot || $changes['new'] || $changes['conflicts']) {
             Cache::put("mic:{$request->user()->id}:$year:$token", [
-                'file' => $file, 'conflicts' => $changes['conflicts'],
+                'file' => $file, 'conflicts' => $changes['conflicts'], 'removed' => $snapshot['removed'] ?? [],
             ], now()->addMinutes(15));
         }
 
-        return view('registry.preview', compact('year', 'changes', 'token'));
+        return view('registry.preview', compact('year', 'changes', 'token', 'snapshot'));
     }
 
     public function confirm(Request $request)
@@ -97,17 +100,20 @@ class AnnualRegistryController extends Controller
         $request->validate(['token' => 'required|alpha_num:ascii|size:48']);
         $key = "mic:{$request->user()->id}:$year:".$request->input('token');
         $preview = Cache::get($key);
-        if (!$preview || ($preview['conflicts'] && !$request->boolean('approve_names'))) {
+        if (! $preview || ($preview['conflicts'] && ! $request->boolean('approve_names'))
+            || (! empty($preview['removed']) && ! $request->boolean('approve_removed'))) {
             return to_route('registry.index', ['year' => $year])->withErrors(['file' => 'انتهت المعاينة. ارفع الملف مجدداً.']);
         }
         try {
-            $count = $this->exchange->import($year, $preview['file'], $request->user()->id, $preview['conflicts']);
+            $count = $this->exchange->import($year, $preview['file'], $request->user()->id,
+                $preview['conflicts'], $preview['removed'] ?? []);
         } catch (ValidationException $e) {
             return to_route('registry.index', ['year' => $year])->withErrors($e->errors());
         }
         Cache::forget($key);
 
         $renamed = count($preview['conflicts']);
+
         return to_route('registry.index', ['year' => $year])->with('success', "طلاب جدد: $count · أسماء محدّثة: $renamed");
     }
 }

@@ -137,51 +137,7 @@ public function financialReport(Request $request)
 }
     public function exportExcelPage(Request $request)
     {
-        $startAt     = $request->start_at;
-        $endAt       = $request->end_at;
-        $teacherName = $request->teacher_name;
-        $pageNumber  = $request->page_number;
-
-        $students = DB::table('students')
-            ->join('stucourse', 'students.id', '=', 'stucourse.student_id')
-            ->join('extra_student', 'extra_student.student_id', '=', 'students.id')
-            ->join('courses', 'stucourse.course_id', '=', 'courses.id')
-            ->join('subjects', 'courses.subject_id', '=', 'subjects.id')
-            ->select(
-                 'students.firstname',
-    'students.lastname',
-                  DB::raw("(SELECT TRIM(CONCAT(students.firstname, ' ' , students.lastname)) AS fullname)"),
-                'students.fathername',
-                'students.national_number',
-                'extra_student.mothername',
-                'extra_student.date_of_birth',
-                'extra_student.nationality',
-                 'extra_student.birth_date',
-                'stucourse.page_number',
-                'stucourse.year_number',
-                'subjects.name as course_name',
-                'courses.start_date',
-                'courses.end_date',
-                'courses.teacher_name',
-                'courses.days_of_course'
-            )
-
-            // هنا الفرق فقط
-            ->when($pageNumber, function ($query) use ($pageNumber) {
-                $query->where('stucourse.page_number', $pageNumber);
-            })
-
-            ->when($startAt, function ($query) use ($startAt) {
-                $query->where('courses.start_date', '>=', $startAt);
-            })
-            ->when($endAt, function ($query) use ($endAt) {
-                $query->where('courses.end_date', '<=', $endAt);
-            })
-            ->when($teacherName, function ($query) use ($teacherName) {
-                $query->where('courses.teacher_name', 'like', "%{$teacherName}%");
-            })
-            ->orderBy('students.fullname')
-            ->get();
+        $students = \App\Services\BranchCertificates::report($request);
 
         $courseInfo = [
             'course_name'    => optional($students->first())->course_name,
@@ -190,7 +146,7 @@ public function financialReport(Request $request)
 
         return Excel::download(
             new CertificationExport($students, $courseInfo),
-            'certification_page_'.$pageNumber.'.xlsx'
+            'certification_page_'.$request->integer('page_number').'.xlsx'
         );
     }
 

@@ -24,10 +24,14 @@
         <div class="card p-3">
             @if($branch === 'B')
                 <h5>تصدير بيانات الطلاب لسنة {{ $year }}</h5>
+                @if($year >= \App\Services\CertificateSnapshot::FIRST_YEAR)
+                    <p>يتضمن الملف بيانات الهوية والرقم الوطني والدورات والتسجيلات والتقديرات الخاصة بهذه السنة. أرسله إلى قسم الشهادات في المبنى A فقط.</p>
+                @endif
                 <p>يتضمن الملف جميع طلاب السنة. يخصص المبنى A الأرقام الرسمية عند الاستيراد.</p>
                 <div><a class="btn btn-primary" href="{{ route('registry.download', ['year'=>$year]) }}">تنزيل الملف المشفّر (.mic)</a></div>
             @else
                 <h5>استيراد طلاب المبنى B لسنة {{ $year }}</h5>
+                <a class="mb-2" href="{{ route('branch.courses', ['year'=>$year]) }}">دورات المبنى B وأرقام الصفحات</a>
                 <p>اختر ملفاً مشفّراً لمعاينته قبل إضافة الطلاب الجدد. لن يتكرر تسجيل الطلاب المستوردين سابقاً.</p>
                 <form method="post" enctype="multipart/form-data" action="{{ route('registry.preview') }}" class="d-flex gap-2 flex-wrap">
                     @csrf

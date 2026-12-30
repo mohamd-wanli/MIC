@@ -23,6 +23,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\Gate::define('central-certificates', static fn ($user) =>
+            config('registry.branch') === 'A' && $user->hasAnyRole(['Admin', 'شهادات'])
+        );
         \Illuminate\Support\Facades\Gate::define('annual-registry', static fn ($user) =>
             in_array(config('registry.branch'), ['A', 'B'], true)
             && $user->hasAnyRole(['Admin', 'شهادات'])

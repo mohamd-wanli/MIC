@@ -205,6 +205,7 @@
 @endsection
 
 @section('content')
+@include('course.partials.branch-link')
 <div class="cert-page-wrapper">
 
     {{-- ==========================================================
@@ -346,12 +347,13 @@
                 <form action="{{ route('saveCertificateData') }}" method="POST">
                     @csrf
                     <input type="hidden" name="page_number" value="{{ $pageNumber }}">
+                    <input type="hidden" name="branch" value="{{ $remote ? 'B' : 'A' }}">
 
                     <div class="modern-card-header">
                         <div class="d-flex align-items-center gap-2">
                             <h2 class="modern-card-title mb-0">
                                 <i class="bi bi-people-fill text-success"></i>
-                                <span>قائمة الطلاب</span>
+                                <span>قائمة الطلاب {{ $remote ? '· المبنى B' : '' }}</span>
                             </h2>
                             <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill">
                                 {{ $students->count() }} طالب
@@ -380,7 +382,7 @@
                                     <th style="background-color: #0f1c35;">رقم الشهادة</th>
                                     <th style="background-color: #0f1c35;">رقم المجموعة</th>
                                     <th style="background-color: #0f1c35;">تاريخ الإدخال</th>
-                                    <th>حالة الطلب</th>
+                                    <th>{{ $remote ? 'حالة الشهادة' : 'حالة الطلب' }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -427,7 +429,9 @@
 
                                         {{-- Request Status Badge --}}
                                         <td>
-                                            @if (str_contains($student->request_status, '✅'))
+                                            @if ($remote)
+                                                {{ $student->certificate_number ? 'تم تسجيل الشهادة' : 'دون رقم شهادة' }}
+                                            @elseif (str_contains($student->request_status, '✅'))
                                                 <span class="badge-status badge-status-requested" title="تم إنشاء طلب شهادة">
                                                     <i class="bi bi-check-circle-fill"></i>
                                                     <span>تم الطلب</span>

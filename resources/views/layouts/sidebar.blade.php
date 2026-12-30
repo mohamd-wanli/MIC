@@ -26,6 +26,14 @@
     @endphp
 
     <ul class="sidebar-nav" id="sidebar-nav">
+        @can('central-certificates')
+            <li class="nav-item">
+                <a class="{{ $state(['branch.*'])['link'] }}" href="{{ route('branch.courses') }}">
+                    <i class="bi bi-card-checklist"></i>
+                    <span>دورات المبنى B والشهادات</span>
+                </a>
+            </li>
+        @endcan
         @can('annual-registry')
             <li class="nav-item">
                 <a class="{{ $state(['registry.*'])['link'] }}" href="{{ route('registry.index') }}">

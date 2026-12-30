@@ -593,16 +593,16 @@
                                                 <span class="student-avatar">
                                                     {{ mb_substr($result->fullname, 0, 1) }}
                                                 </span>
-                                                <span style="font-weight: 600;">{{ $result->fullname }}</span>
+                                                <span style="font-weight: 600;">{{ $result->fullname }}</span> @if(isset($result->branch)) <small>(B)</small> @endif
                                             </div>
                                         </td>
                                         <td>{{ $result->fathername }}</td>
                                         <td>
                                             @php
-                                                $subject = \App\Models\Subject::find($result->subject_id);
+                                                $subject = isset($result->subject_id) ? \App\Models\Subject::find($result->subject_id) : null;
                                             @endphp
                                             <span style="background: linear-gradient(135deg, rgba(102,126,234,0.1), rgba(118,75,162,0.1)); padding: 3px 12px; border-radius: 50px; font-size: 0.75rem; font-weight: 600; color: #667eea;">
-                                                {{ $subject->name ?? $result->subject_id }}
+                                                {{ $result->course_name ?? $subject->name ?? $result->subject_id ?? '—' }}
                                             </span>
                                         </td>
                                         <td>{{ $result->start_date ?? '—' }}</td>

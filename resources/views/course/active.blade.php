@@ -37,6 +37,7 @@
 @endsection
 
 @section('content')
+@include('course.partials.branch-link')
 <div class="container-fluid px-2 px-md-3">
 
     @if (session('success'))
@@ -162,6 +163,7 @@
                                         </button>
 
                                         @can('اضافة رقم صفحة')
+                                        @if(config('registry.branch') !== 'B' || !$course->students->contains(fn ($student) => $student->pivot->enrollment_year >= \App\Services\CertificateSnapshot::FIRST_YEAR))
                                             <button type="button" class="table-action-btn page-btn" onclick="togglePageForm({{ $course->id }})">
                                                 <i class="fas fa-file-alt"></i> رقم صفحة
                                             </button>
@@ -176,6 +178,9 @@
                                                     </button>
                                                 </form>
                                             </div>
+                                        @else
+                                            <span>لدى قسم الشهادات في A</span>
+                                        @endif
                                         @endcan
                                     </td>
                                 @endcan
