@@ -31,7 +31,7 @@ class BranchCertificateController extends Controller
             ->orderByDesc('start_date')->orderByDesc('id')->paginate(15)->withQueryString();
         $rosters = BranchCertificates::query()->whereIn('c.id', $courses->pluck('id'))
             ->orderBy('a.year_number')->get()->groupBy('course_id');
-        $firstYear = CertificateSnapshot::FIRST_YEAR;
+        $firstYear = CertificateSnapshot::FIRST_TRANSFER_YEAR;
 
         return view('course.branch', compact('courses', 'rosters', 'year', 'firstYear', 'lastImport'));
     }

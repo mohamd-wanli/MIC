@@ -24,7 +24,7 @@
         <div class="card p-3">
             @if($branch === 'B')
                 <h5>تصدير بيانات الطلاب لسنة {{ $year }}</h5>
-                @if($year >= \App\Services\CertificateSnapshot::FIRST_YEAR)
+                @if($year >= \App\Services\CertificateSnapshot::FIRST_TRANSFER_YEAR)
                     <p>يتضمن الملف بيانات الهوية والرقم الوطني والدورات والتسجيلات والتقديرات الخاصة بهذه السنة. أرسله إلى قسم الشهادات في المبنى A فقط.</p>
                 @endif
                 <p>يتضمن الملف جميع طلاب السنة. يخصص المبنى A الأرقام الرسمية عند الاستيراد.</p>

@@ -10,6 +10,7 @@ use App\Services\AnnualExchange;
 use App\Services\BranchCertificates;
 use App\Services\CertificateSnapshot;
 use App\Services\StudentYearNumberService;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -175,15 +176,49 @@ class BranchCertificatesTest extends TestCase
 
     public function test_earlier_year_files_still_only_transfer_the_annual_register(): void
     {
-        DB::transaction(fn () => app(StudentYearNumberService::class)->getOrCreate(1, 2026));
+        DB::transaction(fn () => app(StudentYearNumberService::class)->getOrCreate(1, 2025));
         $exchange = app(AnnualExchange::class);
-        $file = $exchange->export(2026);
+        $file = $exchange->export(2025);
         $this->useBuilding('A');
-        $data = $exchange->read($file, 2026);
+        $data = $exchange->read($file, 2025);
         $this->assertSame(1, $data['version']);
         $this->assertArrayNotHasKey('people', $data);
-        $this->assertSame(1, $exchange->import(2026, $file, 1, []));
+        $this->assertSame(1, $exchange->import(2025, $file, 1, []));
         $this->assertSame(0, DB::table('branch_students')->count());
+    }
+
+    public function test_2026_reexport_adds_course_555_without_renumbering_an_existing_import(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 30));
+        foreach (['A', 'B'] as $branch) {
+            $this->useBuilding($branch);
+            DB::transaction(fn () => app(StudentYearNumberService::class)->getOrCreate(1, 2026));
+            DB::table('stucourse')->update(['enrollment_year' => 2026]);
+        }
+        DB::table('students')->update(['fullname' => 'test', 'firstname' => 'test', 'lastname' => '']);
+        DB::table('subjects')->update(['name' => 'test']);
+        DB::table('courses')->update(['coursenumber' => '555']);
+        $download = $this->get('/annual-registry/download?year=2026')->assertOk()->assertDownload();
+
+        $this->useBuilding('A');
+        $legacy = (new Encrypter(base64_decode(config('registry.key')), 'AES-256-CBC'))
+            ->encryptString(json_encode(['version' => 1, 'branch' => 'B', 'year' => 2026,
+                'students' => [['id' => 1, 'name' => 'test']]]));
+        $this->assertSame(1, app(AnnualExchange::class)->import(2026, $legacy, 1, []));
+        $this->assertSame(2, DB::table('annual_imports')->sole()->year_number);
+        $file = UploadedFile::fake()->createWithContent('new.mic', $download->getContent());
+        $preview = $this->post('/annual-registry/preview', ['year' => 2026, 'file' => $file])
+            ->assertOk()->assertSee('الدورات 1')->assertSee('التسجيلات 1');
+        $this->post('/annual-registry/confirm', ['year' => 2026, 'token' => $preview->viewData('token')])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(2, DB::table('annual_imports')->sole()->year_number);
+        $this->get('/branch-courses?year=2026&q=555')->assertOk()->assertSee('555')->assertSee('test');
+        $this->post('/courses/assign-page-numbers', ['branch' => 'B', 'course_id' => 1, 'page_number' => 500])
+            ->assertSessionHas('success');
+        $row = $this->post('/search_certification', ['page_number' => 500])->assertOk()->viewData('students')->sole();
+        $this->assertSame(['test', 'test', '555', 2, 500, 2026], [
+            $row->fullname, $row->course_name, $row->coursenumber, $row->year_number, $row->page_number, $row->enrollment_year,
+        ]);
     }
 
     public function test_large_roster_and_late_student_keep_the_assigned_page(): void

@@ -114,7 +114,7 @@ A receipt collected Monday, entered Tuesday and handed over Wednesday appears on
 
 ## Certificates
 
-The **الشهادات الحرفية** screens use roster pages, requests and groups for different purposes. The steps below describe local courses. For B's imported courses from the 2027 enrollment year onward, see [Certificate staff workflow](#certificate-staff-workflow).
+The **الشهادات الحرفية** screens use roster pages, requests and groups for different purposes. The steps below describe local courses. For B's imported courses from the 2026 enrollment year onward, see [Certificate staff workflow](#certificate-staff-workflow).
 
 1. Select courses for **دورات قيد العمل**. The `/Course_active` page reads selected course IDs from the request or the browser session. An empty selection can produce an empty list.
 2. Check the roster before assigning a page. `POST /courses/assign-page-numbers` writes the number to every current enrollment and rejects a page used by another course. **A nonzero page closes normal enrollment.** The search at `/Course_complete` includes courses with any non-null page, even zero. Course end dates do not determine membership in this list.
@@ -233,7 +233,7 @@ php artisan mic:reconcile 2026
 
 Open **السجل السنوي للطلاب** at `/annual-registry` with the `Admin` or `شهادات` role. Both roles can view all departments for this register.
 
-1. In B, select a registration year and download the encrypted `.mic` file. Every export includes all registered students for that year with their local ID and full name. Through 2026 this is the complete file. Starting in 2027 it also contains active course enrollments, grades, course and teacher details, and the identity fields needed for printing, including national number, birth information and mobile. Transfer these files only to authorized certificate staff. Payments, local annual numbers, ID photos and certificate requests stay in B.
+1. In B, select a registration year and download the encrypted `.mic` file. Every export includes all registered students for that year with their local ID and full name. Through 2025 this is the complete file. Starting in 2026 it also contains active course enrollments, grades, course and teacher details, and the identity fields needed for printing, including national number, birth information and mobile. Transfer these files only to authorized certificate staff. Payments, local annual numbers, ID photos and certificate requests stay in B.
 2. Transfer the file to A, select the same year, upload and preview. Verify any name changes against the latest B records. Old snapshots can contain outdated names. Only approve name corrections for the same person. Previews expire after 15 minutes and need a persistent Laravel cache. Maximum file size is 10 MiB, subject to PHP and web server upload limits.
 3. Confirm to assign the next available numbers. Repeated imports use the same B student ID and year. Students absent from later files remain registered. The annual count includes everyone assigned a number, including students who subsequently withdrew.
 4. Review the combined list and Excel download on A. The local B report covers B only. The history shows the latest 20 confirmed imports for the year.
@@ -244,7 +244,7 @@ For example, after A assigns 1–10, importing ten new B students assigns 11–2
 
 #### Print B's course lists in A
 
-Back up each database before updating both servers to the same commit. Run `php artisan migrate --force`, `php artisan route:clear` and `php artisan view:clear` on each server. Keep each server's existing branch and exchange key. Use a fresh export from the upgraded B server for 2027 and later. No historical reconciliation is required for this feature.
+Back up each database before updating both servers to the same commit. Run `php artisan migrate --force`, `php artisan route:clear` and `php artisan view:clear` on each server. Keep each server's existing branch and exchange key. Use a fresh export from the upgraded B server for 2026 and later. Older 2026 files still import student IDs and names only. A fresh export adds course details while preserving official numbers already assigned by A. B retains its local 2026 certificate screens during the trial. A takes over exclusively for registrations from 2027. No historical reconciliation is required for this feature.
 
 1. After confirming the import in A, open **دورات المبنى B والشهادات** at `/branch-courses`. Choose the enrollment year and check the last import time. Use **قيد العمل · دون صفحة** to see courses awaiting a page. Expand the roster to check the official annual numbers.
 2. Assign a positive page number. A checks both buildings for conflicts. Each imported course is tracked by B's course ID and registration year. If registrations span two years, review the two yearly rosters separately.

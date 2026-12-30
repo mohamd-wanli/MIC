@@ -7,6 +7,9 @@ use Illuminate\Validation\ValidationException;
 
 class CertificateSnapshot
 {
+    public const FIRST_TRANSFER_YEAR = 2026;
+
+    // Keep B's existing local certificate screens available during the 2026 trial.
     public const FIRST_YEAR = 2027;
 
     private const PERSON = ['firstname', 'fathername', 'lastname', 'national_number', 'mothername',
@@ -99,7 +102,7 @@ class CertificateSnapshot
     {
         $year = $data['year'];
         $revision = $data['revision'] ?? null;
-        if ($year < self::FIRST_YEAR || ! is_int($revision) || $revision < 1) {
+        if ($year < self::FIRST_TRANSFER_YEAR || ! is_int($revision) || $revision < 1) {
             $this->reject();
         }
         if ($lock) {

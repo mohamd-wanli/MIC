@@ -20,6 +20,8 @@
                 @endforeach
             </div>
         @endif
+    @elseif($year >= \App\Services\CertificateSnapshot::FIRST_TRANSFER_YEAR)
+        <div class="alert alert-warning">هذا الملف القديم يحتوي على السجل السنوي فقط. لنقل الدورات والتسجيلات، نزّل ملفاً جديداً من المبنى B بعد التحديث.</div>
     @endif
     @if($snapshot || $changes['new'] || $changes['conflicts'])
         <p>تُخصّص الأرقام عند التأكيد حسب آخر رقم متاح. تنتهي المعاينة بعد 15 دقيقة.</p>

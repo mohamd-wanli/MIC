@@ -49,7 +49,7 @@ class AnnualExchange
     {
         $this->checkHistory($year);
         $data = DB::transaction(function () use ($year) {
-            $details = $year >= CertificateSnapshot::FIRST_YEAR ? $this->snapshots->capture($year) : [];
+            $details = $year >= CertificateSnapshot::FIRST_TRANSFER_YEAR ? $this->snapshots->capture($year) : [];
             $students = $this->local($year)->map(fn ($row) => [
                 'id' => (int) $row->source_id, 'name' => trim((string) $row->fullname),
             ])->all();
@@ -86,7 +86,13 @@ class AnnualExchange
         } catch (DecryptException|JsonException $e) {
             throw ValidationException::withMessages(['file' => 'تعذر فتح الملف. تحقق من سلامته وتطابق المفتاح بين المبنيين.']);
         }
-        if (($data['version'] ?? null) !== ($year >= CertificateSnapshot::FIRST_YEAR ? 2 : 1)
+        // Both the original register-only files and the new course files exist for 2026.
+        $versions = match (true) {
+            $year < CertificateSnapshot::FIRST_TRANSFER_YEAR => [1],
+            $year === CertificateSnapshot::FIRST_TRANSFER_YEAR => [1, 2],
+            default => [2],
+        };
+        if (! in_array($data['version'] ?? null, $versions, true)
             || ($data['branch'] ?? null) !== 'B'
             || ($data['year'] ?? null) !== $year || ! is_array($data['students'] ?? null)
             || ! array_is_list($data['students'])) {
