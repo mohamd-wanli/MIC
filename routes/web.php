@@ -22,6 +22,7 @@ use App\Http\Controllers\MeterController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PrintController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\StudentOcrController;
 
 
 use App\Http\Controllers\SessionInvoiceController;
@@ -52,9 +53,7 @@ Route::middleware(['auth'])->group(function (){
 Route::get('/home', [CourseController::class, 'homeIndex'])->name('home');
 
 });
-// Route::get('/', function () {
-//     return redirect()->route('home');
-// });
+
 Route::get('/student/search', [StudentController::class, 'search'])->name('student.search');
 Route::put('/update-course-grade/{studentId}/{courseId}',
 [App\Http\Controllers\StudentController::class, 'updateCourseGrade'])->name('update.course.grade');
@@ -65,7 +64,10 @@ Route::get('/group-report/export',
 
 
 Route::middleware(['auth'])->group(function () {
-
+Route::post('/student/scan-id', [
+    StudentOcrController::class,
+    'scan'
+])->name('student.scan-id');
     // Handover page (search & surrender)
     Route::get('/payments/handover',
         [PaymentHandoverController::class, 'index'])
@@ -108,7 +110,11 @@ Route::prefix('payments/reports')->name('payments.reports.')->group(function () 
 
 //Student Routes
 Route::get('/student', [StudentController::class, 'index'])->name('student');
-Route::resource('student', StudentController::class)->except('destroy');
+Route::middleware('auth')->group(function () {
+    Route::get('/student/create', [StudentController::class, 'create'])->name('student.create');
+    Route::post('/student', [StudentController::class, 'store'])->name('student.store');
+});
+Route::resource('student', StudentController::class)->except(['destroy', 'create', 'store']);
 Route::delete('/student/{student}', [StudentController::class, 'destroy'])
     ->middleware('auth')->name('student.destroy');
 
@@ -124,8 +130,6 @@ Route::get('/get-courses/{coursenumber}', [StudentController::class, 'getCourses
 Route::post('/transfer-student/{studentId}', [StudentController::class, 'transferStudent']);
 // Route::get('/student/{id}', [StudentController::class, 'show'])->name('student.show');
 //new student routes
-Route::get('/student/create', [StudentController::class, 'create'])->name('student.create');
-Route::post('/student', [StudentController::class, 'store'])->name('student.store'); // Make sure this exists
 Route::get('/student', [StudentController::class, 'index'])->name('student.index');
 Route::get('/student/{id}', [StudentController::class, 'show'])->name('student.show');
 //Examday Routes

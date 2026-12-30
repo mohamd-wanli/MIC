@@ -646,6 +646,8 @@
                   action="{{ isset($isCreating) ? route('student.store') : route('update_status', $students->id) }}">
                 @csrf
 
+
+
                 <div class="access-form-grid">
                     {{-- Row 1: Core identity --}}
                     <div class="acc-field">
@@ -1643,7 +1645,7 @@ if (courseNumberInput) {
     courseNumberInput.addEventListener("input", function () {
         let courseNumber = this.value;
         if (courseNumber) {
-            fetch(`/mic/public/get-courses/${courseNumber}`)
+            fetch(`{{ url('get-courses') }}/${encodeURIComponent(courseNumber)}`)
                 .then(response => response.json())
                 .then(data => {
                     let select = document.getElementById("subject_selector");
@@ -1677,7 +1679,7 @@ if (addToCourseBtn) {
         let studentId = "{{ $students->id }}";
 
         if (selectedCourseId) {
-            fetch(`/mic/public/addtocourse/${studentId}`, {
+            fetch(`{{ url('addtocourse') }}/${studentId}`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -2015,7 +2017,7 @@ function deletePayment(paymentId, studentId) {
         if (result.isConfirmed) {
             let token = document.querySelector('meta[name="csrf-token"]').content;
 
-            fetch(`/mic/public/payment/delete/${paymentId}`, {
+            fetch(`{{ url('payment/delete') }}/${paymentId}`, {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': token,
@@ -2153,6 +2155,8 @@ setTimeout(function () {
         }, 500);
     });
 }, 5000);
+
 </script>
+<script src="{{ asset('assets/js/student-id.js') }}" defer></script>
 @endsection
 @endsection

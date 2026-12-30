@@ -17,6 +17,11 @@ return [
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],
+  
+    'mic_ocr' => [
+        'url' => env('MIC_OCR_URL', 'http://127.0.0.1:8766/ocr'),
+    ],
+
 
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
